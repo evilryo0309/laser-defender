@@ -18,6 +18,14 @@ Every file in the game that is not code. `tools/test/assets.test.mjs` fails when
 | `Assets/Kit/Unity/Paint.shader` | 畫圖形和字 | Ian Ho 自製 | Ian Ho |
 | `Assets/WebGLTemplates/FullPage/index.html` | 網頁外框、載入圓環、分頁圖示 | Ian Ho 自製 | Ian Ho |
 | `docs/play.gif` | README 的遊戲畫面 | 用 `tools/play.mjs` 從網頁版錄下 | Ian Ho |
+| `docs/style/STYLE.md` | 三種畫面風格和風格表 | Ian Ho 自製 | Ian Ho |
+| `docs/style/sheet.png` | 轉盤的風格表 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/1-dial.png` | 轉盤的樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/1-dial.gif` | 轉盤的動態樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/2-letters.png` | 字母的樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/2-letters.gif` | 字母的動態樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/3-paper.png` | 摺紙的樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
+| `docs/style/3-paper.gif` | 摺紙的動態樣張 | Ian Ho 自製，用程式畫 | Ian Ho |
 
 飛船、敵人、星球、爆炸都是程式畫的圖形，在 `Assets/LaserDefender/View/Dial/DialLook.cs` 和 `Assets/Kit/Unity/Dial.cs`。音效和音樂在開始時由程式合成，音符寫在 `Assets/LaserDefender/Rules/Sounds.cs`。這兩類沒有素材檔。
 
