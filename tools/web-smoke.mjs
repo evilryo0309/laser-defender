@@ -1,10 +1,12 @@
 // Opens a browser build in headless Chrome from a plain static server under a sub-path,
-// the way GitHub Pages serves it, and reports every console error.
-import { spawn } from 'node:child_process';
+// the way GitHub Pages serves it, and reports every console error. The browser gets a mouse of its own: a check opens no
+// window, takes no keyboard focus, and leaves the real mouse alone.
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
+import { offscreen } from './offscreen.mjs';
 
 const SUB_PATH = '/play/game/';
 const SETTLE_MS = 3000;
@@ -43,7 +45,7 @@ async function serve(root) {
 async function launchChrome(profile) {
   const chrome = CHROME_PATHS.find((path) => path && existsSync(path));
   if (!chrome) throw new Error('Chrome was not found. Set CHROME_PATH.');
-  const child = spawn(chrome, [
+  const { program, args, env } = offscreen(chrome, [
     '--headless=new',
     '--remote-debugging-port=0',
     `--user-data-dir=${profile}`,
@@ -52,7 +54,8 @@ async function launchChrome(profile) {
     '--window-size=1280,720',
     '--enable-unsafe-swiftshader',
     'about:blank',
-  ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { ownMouse: true });
+  const child = spawn(program, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } });
   const endpoint = await new Promise((done, fail) => {
     let text = '';
     child.stderr.on('data', (chunk) => {
@@ -64,6 +67,13 @@ async function launchChrome(profile) {
     child.on('exit', (code) => fail(new Error(`Chrome exited ${code} before it was ready`)));
   });
   return { child, endpoint };
+}
+
+/** On Windows the child is the script that started Chrome, so Chrome has to be ended with it. */
+function kill({ pid, exitCode }) {
+  if (exitCode !== null) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', pid, '/t', '/f'], { windowsHide: true });
+  else process.kill(pid);
 }
 
 async function connect(endpoint, onEvent) {
@@ -103,7 +113,7 @@ export async function openPage(buildDir, { readyText, query = '', screen }) {
     server.close();
     if (chrome && chrome.child.exitCode === null) {
       await Promise.race([new Promise((done) => chrome.child.once('exit', done)), sleep(5000)]);
-      chrome.child.kill();
+      kill(chrome.child);
     }
     rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   };
@@ -163,7 +173,7 @@ export async function openPage(buildDir, { readyText, query = '', screen }) {
       },
     };
   } catch (error) {
-    chrome?.child.kill();
+    if (chrome) kill(chrome.child);
     await closeAll();
     throw error;
   }
