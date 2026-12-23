@@ -23,8 +23,18 @@ CACHE = Path(tempfile.gettempdir()) / "laser-defender-fonts"
 
 LATIN = "".join(chr(code) for code in range(0x20, 0x7F))
 FONTS = {
-    "AnybodyWide-ExtraBold": ("anybody", "Anybody[wdth,wght].ttf", {"wdth": 118, "wght": 800}, False),
-    "Anybody-ExtraBold": ("anybody", "Anybody[wdth,wght].ttf", {"wdth": 100, "wght": 800}, False),
+    "AnybodyWide-ExtraBold": (
+        "anybody",
+        "Anybody[wdth,wght].ttf",
+        {"wdth": 118, "wght": 800},
+        False,
+    ),
+    "Anybody-ExtraBold": (
+        "anybody",
+        "Anybody[wdth,wght].ttf",
+        {"wdth": 100, "wght": 800},
+        False,
+    ),
     "NotoSerifTC-Black": ("notoseriftc", "NotoSerifTC[wght].ttf", {"wght": 900}, True),
     "NotoSansTC-Regular": ("notosanstc", "NotoSansTC[wght].ttf", {"wght": 400}, True),
 }
@@ -34,7 +44,9 @@ def fetch(folder: str, name: str) -> Path:
     path = CACHE / folder / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(f"{SOURCE}{folder}/{urllib.parse.quote(name)}") as response:
+        with urllib.request.urlopen(
+            f"{SOURCE}{folder}/{urllib.parse.quote(name)}"
+        ) as response:
             path.write_bytes(response.read())
     return path
 
@@ -62,13 +74,20 @@ def cut(font: TTFont, axes: dict[str, int], characters: str, family: str) -> TTF
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (folder, source, axes, with_words) in FONTS.items():
-        font = cut(TTFont(fetch(folder, source)), axes, LATIN + (words() if with_words else ""), name)
+        font = cut(
+            TTFont(fetch(folder, source)),
+            axes,
+            LATIN + (words() if with_words else ""),
+            name,
+        )
         font["head"].modified = font["head"].created
         font.recalcTimestamp = False
         font.save(OUT / f"{name}.ttf")
         licence = OUT / f"OFL-{folder}.txt"
         licence.write_bytes(fetch(folder, "OFL.txt").read_bytes())
-        print(f"{name}.ttf  {(OUT / f'{name}.ttf').stat().st_size // 1024} KB  {len(font.getBestCmap())} characters")
+        print(
+            f"{name}.ttf  {(OUT / f'{name}.ttf').stat().st_size // 1024} KB  {len(font.getBestCmap())} characters"
+        )
 
 
 if __name__ == "__main__":
