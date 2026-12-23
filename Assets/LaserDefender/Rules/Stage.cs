@@ -25,8 +25,10 @@ namespace LaserDefender
         /// <summary>Seconds since the page opened. It never stops for a hit.</summary>
         public float Clock { get; private set; }
 
-        /// <summary>Whether the last press came from a finger, so the title can explain the right controls.</summary>
+        /// <summary>True for a player who uses a finger, false for one with keys or a mouse.</summary>
         public bool Touch { get; set; }
+        /// <summary>The line that explains the controls this player has.</summary>
+        public string HowTo => Touch ? Words.HowToTouch : Words.HowToKeys;
         public bool Muted { get; set; }
 
         public IReadOnlyList<Moment<Happening>> Effects => effects.All;

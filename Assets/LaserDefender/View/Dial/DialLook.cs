@@ -302,7 +302,7 @@ namespace LaserDefender
                 Body(frame, words.Subtitle, x, start - 42f, 16f, DialInk.Then);
             }
             Headline(frame, words.Start, x, start, 28f, DialInk.Now);
-            Body(frame, frame.Stage.Touch ? words.HowToTouch : words.HowToKeys, x, start + 28f, 15f, DialInk.Light.Fade(0.8f));
+            Body(frame, frame.Stage.HowTo, x, start + 28f, 15f, DialInk.Light.Fade(0.8f));
         }
 
         private void DrawEnd(in DialFrame frame, string title, string again)

@@ -1,7 +1,8 @@
-// Plays the web build the way a phone player does: headless Chrome, a 390 px touch screen, real touch events.
-// It starts by touch, clears levels, then stands still until the game is over. It fails on any console error.
+// Plays the web build in headless Chrome with real touches on a 390 px phone, or with --keys as a computer player.
+// It checks that the title explains those controls, clears levels, then stands still until the game is over. It fails
+// on any console error.
 //
-//   node tools/play.mjs <buildDir> [--levels 1] [--lang en] [--size 390x844] [--scale 1] [--calm]
+//   node tools/play.mjs <buildDir> [--keys] [--levels 1] [--lang en] [--size 390x844] [--scale 1] [--calm]
 //                       [--pictures <dir>] [--record <dir>]
 //
 // --record saves every frame with its time. ffmpeg turns that into a film:
@@ -15,13 +16,17 @@ import { openPage, sleep } from './web-smoke.mjs';
 
 const LOOK_EVERY_MS = 60;
 const TRIES = 6;
+/** How far off the target a ship flown with the keys may stop, in field units. */
+const NEAR = 14;
+const KEYS = { Space: [' ', 32], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39] };
 
 const { positionals: [buildDir], values: options } = parseArgs({
   allowPositionals: true,
   options: {
+    keys: { type: 'boolean', default: false },
     levels: { type: 'string', default: '1' },
     lang: { type: 'string', default: 'zh' },
-    size: { type: 'string', default: '390x844' },
+    size: { type: 'string' },
     scale: { type: 'string', default: '1' },
     calm: { type: 'boolean', default: false },
     pictures: { type: 'string' },
@@ -29,13 +34,13 @@ const { positionals: [buildDir], values: options } = parseArgs({
   },
 });
 if (!buildDir) {
-  console.error('usage: node tools/play.mjs <buildDir> [--levels 1] [--pictures <dir>] [--record <dir>]');
+  console.error('usage: node tools/play.mjs <buildDir> [--keys] [--levels 1] [--pictures <dir>] [--record <dir>]');
   process.exit(2);
 }
 
-const [width, height] = options.size.split('x').map(Number);
-const phone = { width, height, deviceScaleFactor: Number(options.scale) };
-const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, phone });
+const [width, height] = (options.size ?? (options.keys ? '1440x900' : '390x844')).split('x').map(Number);
+const screen = { width, height, deviceScaleFactor: Number(options.scale), mobile: !options.keys };
+const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, screen });
 
 const state = async () => JSON.parse((await page.evaluate('window.gameState')) ?? 'null');
 const say = (text) => console.log(text);
@@ -55,12 +60,6 @@ const touch = (type, x) => page.send('Input.dispatchTouchEvent', {
   touchPoints: type === 'touchEnd' ? [] : [{ x, y: height * 0.86 }],
 });
 
-async function tap() {
-  await touch('touchStart', width / 2);
-  await sleep(80);
-  await touch('touchEnd');
-}
-
 /** A finger that lands and lifts before the next frame. Unity then runs a frame inside its touch handler. */
 const quickTap = () => page.evaluate(`(() => {
   const canvas = document.querySelector('canvas')
@@ -70,6 +69,40 @@ const quickTap = () => page.evaluate(`(() => {
   send('touchend', [])
 })()`);
 
+const finger = {
+  name: 'touch',
+  explained: /drag to move|左右拖曳移動/,
+  press: () => touch('touchStart', width / 2),
+  aim: (now, x) => touch('touchMove', x * (width / now.width)),
+  letGo: () => touch('touchEnd'),
+};
+
+const key = (type, code) => page.send('Input.dispatchKeyEvent', { type, code, key: KEYS[code][0], windowsVirtualKeyCode: KEYS[code][1] });
+let arrow = null;
+async function steer(next) {
+  if (next === arrow) return;
+  if (arrow) await key('keyUp', arrow);
+  if (next) await key('keyDown', next);
+  arrow = next;
+}
+const keyboard = {
+  name: 'the keys',
+  explained: /hold space to fire|按住空白鍵發射/,
+  press: () => key('keyDown', 'Space'),
+  aim: (now, x) => steer(Math.abs(x - now.x) < NEAR ? null : x < now.x ? 'ArrowLeft' : 'ArrowRight'),
+  async letGo() {
+    await steer(null);
+    await key('keyUp', 'Space');
+  },
+};
+const hands = options.keys ? keyboard : finger;
+
+async function tap() {
+  await hands.press();
+  await sleep(80);
+  await hands.letGo();
+}
+
 async function picture(name) {
   if (options.pictures) await page.screenshot(join(options.pictures, `${name}.png`));
 }
@@ -77,17 +110,16 @@ async function picture(name) {
 /** Flies until the level ends and gives the state it ended in. */
 async function fly(level) {
   let now = await state();
-  await touch('touchStart', width / 2);
+  await hands.press();
   const from = now.score;
   let snapped = 0;
   while (now.step === 'Playing' && now.level === level) {
-    const pixels = width / now.width;
-    await touch('touchMove', pickTarget(now, Date.now()) * pixels);
+    await hands.aim(now, pickTarget(now, Date.now()));
     if (options.pictures && snapped < 4 && now.score - from >= 300 * (snapped + 1)) await picture(`level-${level + 1}-${++snapped}`);
     await sleep(LOOK_EVERY_MS);
     now = await state();
   }
-  await touch('touchEnd');
+  await hands.letGo();
   return now;
 }
 
@@ -126,17 +158,20 @@ try {
   if (options.pictures) mkdirSync(options.pictures, { recursive: true });
   if (options.calm) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   if (!(await page.waitUntilReady(60_000))) throw new Error('The page never became ready');
-  await until('the title', (now) => now.step === 'Title', 5000);
+  const { howTo } = await until('the title', (now) => now.step === 'Title', 5000);
   await sleep(1500);
   await picture('title');
+  if (!hands.explained.test(howTo)) throw new Error(`The title does not explain how to play with ${hands.name}. It says "${howTo}"`);
   const stopRecording = options.record && (await record(options.record));
 
   await tap();
-  await until('a touch to start the game', (now) => now.step === 'Playing' && now.level === 0, 3000);
-  say('started by touch');
-  await quickTap();
-  await sleep(300);
-  if (page.errors.length) throw new Error('A quick tap stopped the game');
+  await until(`${hands.name} to start the game`, (now) => now.step === 'Playing' && now.level === 0, 3000);
+  say(`started by ${hands.name}, after reading "${howTo}"`);
+  if (!options.keys) {
+    await quickTap();
+    await sleep(300);
+    if (page.errors.length) throw new Error('A quick tap stopped the game');
+  }
 
   const levels = Number(options.levels);
   let end;

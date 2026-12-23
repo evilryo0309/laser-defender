@@ -27,6 +27,16 @@ public class StageTests
         Assert.That(stage.Digits.Share, Is.LessThan(1f));
     }
 
+    [TestCase(true, "Hold to fire, drag to move")]
+    [TestCase(false, "← → to move, hold space to fire")]
+    public void ThePlayerReadsHowToPlayWithWhatIsAtHand(bool touch, string howTo)
+    {
+        var stage = Open();
+        stage.Touch = touch;
+
+        Assert.That(stage.HowTo, Is.EqualTo(howTo));
+    }
+
     [Test]
     public void TheProgressClimbsAsTheWavesFall()
     {

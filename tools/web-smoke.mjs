@@ -91,10 +91,10 @@ async function connect(endpoint, onEvent) {
 const argText = (arg) => String(arg.value ?? arg.description ?? arg.type);
 
 /**
- * Opens a build in headless Chrome. `phone` gives the page a touch screen of that size.
+ * Opens a build in headless Chrome. `screen` sets the size of the page, and a mobile one gets a touch screen.
  * Close the page when done, or Chrome stays open.
  */
-export async function openPage(buildDir, { readyText, query = '', phone }) {
+export async function openPage(buildDir, { readyText, query = '', screen }) {
   const profile = mkdtempSync(join(tmpdir(), 'web-smoke-'));
   const { server, url } = await serve(buildDir);
   let chrome;
@@ -136,10 +136,8 @@ export async function openPage(buildDir, { readyText, query = '', phone }) {
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     send = (method, params) => command(method, params, sessionId);
     for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
-    if (phone) {
-      await send('Emulation.setDeviceMetricsOverride', { deviceScaleFactor: 1, mobile: true, ...phone });
-      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-    }
+    if (screen) await send('Emulation.setDeviceMetricsOverride', screen);
+    if (screen?.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await send('Page.navigate', { url: url + query });
     return {
       log,

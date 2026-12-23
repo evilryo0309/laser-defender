@@ -54,7 +54,7 @@ namespace LaserDefender
             stage.Advance(Time.unscaledDeltaTime, controls, press);
             if (press) speaker.PlayMusic(Sounds.Music, MusicVolume);
             PlaySounds();
-            if (probed) WebPage.ShareState(Probe.Describe(stage.Session));
+            if (probed) WebPage.ShareState(Probe.Describe(stage));
         }
 
         private void OnPostRender() => painter.Paint(View, () => look.Draw(painter, stage));
