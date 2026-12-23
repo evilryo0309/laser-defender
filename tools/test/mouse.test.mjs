@@ -10,13 +10,17 @@ const PAGE = `<!doctype html><title>t</title><link rel="icon" href="data:,"><bod
   console.log('ready');
 </script>`;
 
-test('a game that locks the mouse gets its lock, and the real mouse can still go anywhere on the desktop', async (t) => {
+function site() {
   const { out } = workspace();
   mkdirSync(out);
   writeFileSync(join(out, 'index.html'), PAGE);
+  return out;
+}
+
+test('a game that locks the mouse gets its lock, and the real mouse can still go anywhere on the desktop', async (t) => {
   const mouse = await watchMouseArea();
   t.after(mouse.stop);
-  const page = await openPage(out, { readyText: 'ready', screen: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } });
+  const page = await openPage(site(), { readyText: 'ready', screen: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } });
   let locked;
   try {
     assert.ok(await page.waitUntilReady(20_000), 'the page never became ready');
@@ -30,4 +34,10 @@ test('a game that locks the mouse gets its lock, and the real mouse can still go
   }
   assert.equal(locked, true, 'the page did not get the mouse lock, so this run proves nothing');
   assert.deepEqual(mouse.areas, [mouse.desktop]);
+});
+
+test('a page that cannot open gives the reason and takes its browser down with it', async () => {
+  const screen = { width: -1, height: 900, deviceScaleFactor: 1, mobile: false };
+
+  await assert.rejects(openPage(site(), { readyText: 'ready', screen }), /width/i);
 });

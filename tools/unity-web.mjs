@@ -3,8 +3,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { offscreen } from './offscreen.mjs';
 import { smoke } from './web-smoke.mjs';
 
 const USAGE = `usage:
@@ -24,26 +24,19 @@ function unityCli() {
   return process.env.UNITY_WEB_CLI ? JSON.parse(process.env.UNITY_WEB_CLI) : ['unity'];
 }
 
-const OFFSCREEN = fileURLToPath(new URL('./offscreen.ps1', import.meta.url));
 const NOT_FOUND = 9009;
-const quoted = (arg) => `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
 
-function unity(args, { echo = true, offscreen = false } = {}) {
+function unity(args, { echo = true, ownDesktop = false } = {}) {
   const missing = new Failure('The `unity` command was not found. Install it with: winget install Unity.CLI');
-  let [command, ...rest] = [...unityCli(), ...args];
-  const env = { ...process.env, UNITY_NON_INTERACTIVE: '1', UNITY_NO_BANNER: '1', UNITY_NO_PAGER: '1' };
-  if (offscreen && process.platform === 'win32') {
-    env.OFFSCREEN_COMMAND = [command, ...rest].map(quoted).join(' ');
-    command = 'powershell.exe';
-    rest = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', OFFSCREEN];
-  }
+  const [program, ...rest] = [...unityCli(), ...args];
+  const run = ownDesktop ? offscreen(program, rest) : { program, args: rest };
   return new Promise((done, fail) => {
     // Piped output is required: Node drops CREATE_NO_WINDOW when a child inherits stdio,
     // and the child would then open a console window on the desktop.
-    const child = spawn(command, rest, {
+    const child = spawn(run.program, run.args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env,
+      env: { ...process.env, UNITY_NON_INTERACTIVE: '1', UNITY_NO_BANNER: '1', UNITY_NO_PAGER: '1', ...run.env },
     });
     let stdout = '';
     child.stdout.on('data', (chunk) => {
@@ -52,7 +45,7 @@ function unity(args, { echo = true, offscreen = false } = {}) {
     });
     child.stderr.on('data', (chunk) => echo && process.stderr.write(chunk));
     child.on('error', (error) => fail(error.code === 'ENOENT' ? missing : error));
-    child.on('close', (code) => (offscreen && code === NOT_FOUND ? fail(missing) : done({ code: code ?? 1, stdout })));
+    child.on('close', (code) => (ownDesktop && code === NOT_FOUND ? fail(missing) : done({ code: code ?? 1, stdout })));
   });
 }
 
@@ -102,7 +95,7 @@ async function runTests(project) {
   // A test run cannot use -quit, so the editor makes its main window. It stays hidden but takes the keyboard focus.
   const { code } = await unity(
     ['test', project, '--mode', 'EditMode', '--output', report, '--timeout', '1800'],
-    { offscreen: true },
+    { ownDesktop: true },
   );
   if (code !== 0) throw new Failure(`unity test exited ${code}`, code);
 
