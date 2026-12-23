@@ -2,6 +2,8 @@
 
 > A 2018 Unity practice game, remade in 2026 as a browser game: four levels, touch controls, and a look of its own.
 
+**[在瀏覽器裡玩](https://evilryo0309.github.io/demos/laser-defender/)** · [Play in English](https://evilryo0309.github.io/demos/laser-defender/?lang=en) · [作品頁 Work page](https://evilryo0309.github.io/work/laser-defender/) · [自己跑 Run it yourself](#自己跑)
+
 2018 年上 Unity 課時做的太空射擊練習，2026 年重做成瀏覽器遊戲。玩法一樣：左右移動，擊落整隊敵人。畫面、聲音和關卡全部重來。
 
 ![擊落敵人，腳下的轉盤往前走，分數寫在盤面上](docs/play.gif)
