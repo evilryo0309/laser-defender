@@ -1,0 +1,6 @@
+{
+    "name": "LaserDefender.Rules",
+    "rootNamespace": "LaserDefender",
+    "references": ["Kit.Core"],
+    "noEngineReferences": true
+}
