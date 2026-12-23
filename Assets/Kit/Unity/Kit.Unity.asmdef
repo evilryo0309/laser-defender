@@ -1,0 +1,5 @@
+{
+    "name": "Kit.Unity",
+    "rootNamespace": "Kit",
+    "references": ["Kit.Core"]
+}

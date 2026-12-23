@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8085345eea9e84a8d7aa22559c979b, type: 3}
+  m_Name: DialLook
+  m_EditorClassIdentifier: LaserDefender.View::LaserDefender.DialLook
+  wide: {fileID: 12800000, guid: dea9a899f2a3add46b26eba4d1a15232, type: 3}
+  narrow: {fileID: 12800000, guid: acf35464e3e94cd4693e79a543f98113, type: 3}
+  serif: {fileID: 12800000, guid: 935a77dd079fc7947ab6ae1c45818006, type: 3}
+  sans: {fileID: 12800000, guid: 731d435af55d10a4084603bc8d4c2b1c, type: 3}
