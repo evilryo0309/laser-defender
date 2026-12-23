@@ -4,6 +4,8 @@
 
 2018 年上 Unity 課時做的太空射擊練習，2026 年重做成瀏覽器遊戲。玩法一樣：左右移動，擊落整隊敵人。畫面、聲音和關卡全部重來。
 
+**[作品頁 Work page](https://evilryo0309.github.io/work/laser-defender/)** · **[線上玩 Play in the browser](https://evilryo0309.github.io/demos/laser-defender/)**
+
 ![擊落敵人，腳下的轉盤往前走，分數寫在盤面上](docs/play.gif)
 
 ## 玩法
