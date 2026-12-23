@@ -12,6 +12,8 @@ namespace LaserDefender
     {
         private const float Down = Mathf.PI / 2f;
         private const float PlanetGap = 34f;
+        private const float LevelNameFor = 1.9f;
+        private const float HintMargin = 12f;
 
         [Tooltip("Anybody, 118% wide: the score and English titles.")]
         [SerializeField] private Font wide;
@@ -271,8 +273,8 @@ namespace LaserDefender
                     DrawTitle(frame);
                     return;
                 case FlowStep.Playing:
-                    if (frame.Battle.Watch > 0f) Body(frame, words.KeepMoving, frame.Battle.Ship.X, frame.Battle.Ship.Y - 84f, 16f, DialInk.Then);
-                    if (age < 1.9f) Title(frame, words.LevelNames[frame.Flow.Level], y, 46f, age - 0.25f, DialInk.Light.Fade(1f - Curve.Seg(age, 1.5f, 1.9f)));
+                    if (age < LevelNameFor) Title(frame, words.LevelNames[frame.Flow.Level], y, 46f, age - 0.25f, DialInk.Light.Fade(1f - Curve.Seg(age, 1.5f, LevelNameFor)));
+                    else if (frame.Battle.Watch > 0f) DrawHint(frame);
                     return;
                 case FlowStep.Cleared:
                     Title(frame, words.Cleared, y, 54f, age - 0.5f, DialInk.Light);
@@ -285,6 +287,15 @@ namespace LaserDefender
                     DrawEnd(frame, words.Won, words.PlayAgain);
                     return;
             }
+        }
+
+        /// <summary>Over the ship, but never past the side of the screen.</summary>
+        private void DrawHint(in DialFrame frame)
+        {
+            const float size = 16f;
+            var (text, view, ship) = (frame.Words.KeepMoving, frame.View, frame.Battle.Ship);
+            var room = frame.Painter.Measure(sans, text, size) / 2f + HintMargin;
+            Body(frame, text, Mathf.Clamp(ship.X, view.Left + room, view.Right - room), ship.Y - 84f, size, DialInk.Then);
         }
 
         private void DrawTitle(in DialFrame frame)
