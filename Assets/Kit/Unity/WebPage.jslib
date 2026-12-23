@@ -2,6 +2,10 @@ mergeInto(LibraryManager.library, {
   KitReducedMotion: function () {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0
   },
+  // Unity's Input.touchSupported is true in a web build even on a computer with no touch screen.
+  KitFingerFirst: function () {
+    return window.matchMedia('(pointer: coarse)').matches ? 1 : 0
+  },
   KitShareState: function (json) {
     window.gameState = UTF8ToString(json)
   },

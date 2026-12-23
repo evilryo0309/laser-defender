@@ -36,7 +36,7 @@ namespace LaserDefender
             var words = WebPage.Query("lang") == "en" ? Words.En : Words.Zh;
             var seed = (uint)DateTime.Now.Ticks;
             var session = new Session(Levels.All, Field.Fit(screen.x, screen.y), seed, PlayerPrefs.GetInt(BestKey), calm);
-            stage = new Stage(session, words, calm) { Touch = Input.touchSupported, Muted = PlayerPrefs.GetInt(MutedKey) == 1 };
+            stage = new Stage(session, words, calm) { Touch = WebPage.FingerFirst, Muted = PlayerPrefs.GetInt(MutedKey) == 1 };
             painter = new Painter(paint);
             speaker = new Speaker(gameObject) { Muted = stage.Muted };
             foreach (What what in Enum.GetValues(typeof(What))) speaker.Prepare(Sounds.For(what));

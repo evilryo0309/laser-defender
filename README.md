@@ -53,6 +53,7 @@ node tools/unity-web.mjs test .             # 規則和畫面的測試
 node --test "tools/test/*.test.mjs"         # 工具和素材清單的測試
 node tools/unity-web.mjs build . ../web     # 做出網頁版
 node tools/play.mjs ../web                  # 用觸控玩完第一關，再站著不動直到結束
+node tools/play.mjs ../web --keys           # 換成鍵盤再玩一次
 ```
 
 `../web` 是靜態檔案，放到任何網站的任何子路徑都能玩。網址加 `?lang=en` 會換成英文。
