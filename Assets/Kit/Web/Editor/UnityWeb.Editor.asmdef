@@ -1,0 +1,5 @@
+{
+    "name": "UnityWeb.Editor",
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}
