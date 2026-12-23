@@ -1,0 +1,5 @@
+{
+    "name": "Kit.Core",
+    "rootNamespace": "Kit",
+    "noEngineReferences": true
+}

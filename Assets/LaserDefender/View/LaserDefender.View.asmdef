@@ -1,0 +1,5 @@
+{
+    "name": "LaserDefender.View",
+    "rootNamespace": "LaserDefender",
+    "references": ["Kit.Core", "Kit.Unity", "LaserDefender.Rules"]
+}

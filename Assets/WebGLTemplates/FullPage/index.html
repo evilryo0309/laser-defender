@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0F0915">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F0915'/%3E%3Cpath d='M16 4 26 25 16 20 6 25z' fill='%23E9A546'/%3E%3Cpath d='M16 4 18 21 16 20 14 21z' fill='%23F7F3EB'/%3E%3C/svg%3E">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0F0915; color: #F7F3EB }
+    canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0F0915; font: 1rem/1.6 system-ui, sans-serif; text-align: center }
+    #loading svg { width: 7rem; transform: rotate(-90deg); fill: none; stroke-width: 6 }
+    #loading p { margin: 0; padding: 0 1.5rem }
+    [hidden] { display: none !important }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="{{{ PRODUCT_NAME }}}"></canvas>
+  <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="44" stroke="#23182F"/>
+      <circle id="hand" cx="50" cy="50" r="44" stroke="#E9A546" pathLength="100" stroke-dasharray="0 100"/>
+    </svg>
+    <p id="failed" hidden>這個瀏覽器打不開遊戲。<br>This browser cannot open the game.</p>
+  </div>
+  <script>
+    // Unity 6.7 runs a frame inside its touch handler when a tap is quicker than a frame. In a browser with JSPI that
+    // frame tries to suspend and the game stops for good. Only WebGPU needs JSPI, so the game takes the same path here
+    // as in a browser without it.
+    delete WebAssembly.promising
+    delete WebAssembly.Suspending
+  </script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const loading = document.getElementById('loading')
+    const hand = document.getElementById('hand')
+    createUnityInstance(document.getElementById('game'), {
+      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // More pixels than this only heat up a phone.
+      devicePixelRatio: Math.min(window.devicePixelRatio, 2),
+    }, (share) => {
+      hand.setAttribute('stroke-dasharray', `${share * 100} 100`)
+      loading.setAttribute('aria-valuenow', Math.round(share * 100))
+    }).then(() => {
+      loading.hidden = true
+    }, (error) => {
+      console.error(error)
+      loading.firstElementChild.remove()
+      document.getElementById('failed').hidden = false
+    })
+  </script>
+</body>
+</html>

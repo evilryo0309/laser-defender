@@ -1,0 +1,10 @@
+{
+    "name": "LaserDefender.Rules.Tests",
+    "references": ["Kit.Core", "LaserDefender.Rules"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "noEngineReferences": true
+}
