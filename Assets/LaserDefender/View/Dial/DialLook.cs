@@ -36,6 +36,7 @@ namespace LaserDefender
             foreach (var effect in stage.Effects) DrawInFront(frame, effect);
             painter.Shapes.Pop();
 
+            if (frame.Field.Low && frame.Flow.Step == FlowStep.Lost) DimWave(frame);
             DrawStatus(frame);
             DrawWords(frame);
             DrawIris(frame);
@@ -284,7 +285,7 @@ namespace LaserDefender
                 frame.Shapes.Pop();
             }
             var level = frame.Flow.Level;
-            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], frame.Middle, view.Top + 31f * unit, 15f * unit, DialInk.Light.Fade(0.75f));
+            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], frame.Middle, view.Top + (frame.Field.Low ? 26f : 31f) * unit, 15f * unit, DialInk.Light.Fade(0.75f));
         }
 
         private void DrawWords(in DialFrame frame)
@@ -348,6 +349,14 @@ namespace LaserDefender
             if (age < LevelFlow.EndRest) return;
             Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + (low ? 26f : 8f) * unit, 16f * unit, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
             Headline(frame, again, x, y + (low ? 58f : 48f) * unit, low ? 24f : 26f, DialInk.Now);
+        }
+
+        /// <summary>Night over the wave. A phone held sideways has no room for the words under it.</summary>
+        private static void DimWave(in DialFrame frame)
+        {
+            var view = frame.View;
+            float left = view.Left - 9f, top = view.Top - 9f, right = view.Right + 9f, bottom = frame.Field.ShipLine + 12f;
+            frame.Shapes.Poly(DialInk.Night.Fade(0.88f * Curve.Seg(frame.Flow.Age, 0.3f, 0.8f)), left, top, right, top, right, bottom, left, bottom);
         }
 
         private void Points(in DialFrame frame, float y)
