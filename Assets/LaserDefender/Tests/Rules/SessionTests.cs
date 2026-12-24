@@ -224,6 +224,74 @@ public class SessionTests
     }
 
     [Test]
+    public void ALostGameFillsATurnedPhone()
+    {
+        var session = Start(Easy, Deadly);
+        Play(session, 2f, Fire);
+        Play(session, LevelFlow.ClearedFor);
+        Play(session, 20f);
+        Assert.That(session.Flow.Step, Is.EqualTo(FlowStep.Lost));
+
+        session.Resize(Fight.Tall);
+
+        Assert.That(session.Battle.Field, Is.SameAs(Fight.Tall));
+        Assert.That((session.Flow.Step, session.Pause.IsOn, session.Battle.Ship.Alive), Is.EqualTo((FlowStep.Lost, false, false)));
+        session.Advance(Frame, default, press: true);
+        Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 1, 1050)));
+    }
+
+    [Test]
+    public void AClearedLevelFillsATurnedPhoneAndKeepsWhatWasWon([Values(1, 2)] int levels)
+    {
+        var session = Start(Enumerable.Repeat(Easy, levels).ToArray());
+        while (session.Flow.Step == FlowStep.Playing) session.Advance(Frame, new Controls(steer: 0.05f, fire: true), press: false);
+        var (step, age, place) = (session.Flow.Step, session.Flow.Age, session.Battle.Ship.X / Fight.Wide.Width);
+
+        session.Resize(Fight.Tall);
+        var ship = session.Battle.Ship;
+
+        Assert.That(session.Battle.Field, Is.SameAs(Fight.Tall));
+        Assert.That((session.Flow.Step, session.Flow.Age, session.Score.Now, ship.HitsLeft), Is.EqualTo((step, age, 1050, Ship.Hits)));
+        Assert.That(ship.X / Fight.Tall.Width, Is.EqualTo(place).Within(0.001f));
+        Assert.That(session.Battle.Down, Is.EqualTo(session.Battle.Total));
+        Assert.That(session.Battle.Enemies.Any(enemy => enemy.Alive), Is.False);
+    }
+
+    // The first wave of level 2 has eight places on a desktop and six on a phone.
+    [TestCase(0, 6)]
+    [TestCase(1, 6)]
+    public void TheWaveThatWonMarchesOnInTheNewShape(int level, int room)
+    {
+        var session = Start(Levels.All[level]);
+        while (session.Flow.Step == FlowStep.Playing) session.Advance(Frame, default, press: false);
+        var left = session.Battle.Enemies.Where(enemy => enemy.Alive).Sum(enemy => enemy.HitsLeft);
+        Assert.That(left, Is.EqualTo(session.Battle.Enemies.Count * Battle.GuardHits));
+
+        session.Resize(Fight.Tall);
+        Play(session, 1f);
+
+        var wave = session.Battle.Enemies.Where(enemy => enemy.Alive).ToArray();
+        Assert.That(wave.Length, Is.EqualTo(room));
+        Assert.That(wave.Select(enemy => enemy.X), Is.All.InRange(Fight.Tall.EnemyRadius, Fight.Tall.Width - Fight.Tall.EnemyRadius));
+        Assert.That(wave.Select(enemy => enemy.Radius), Is.All.EqualTo(Fight.Tall.EnemyRadius));
+    }
+
+    [Test]
+    public void OnlyTheEnemiesThatWereLeftAreThereAfterATurn()
+    {
+        var session = Start(new Level(new[] { new Wave(new[] { new Row(4), new Row(4) }, new[] { new Row(3), new Row(3) }) }, marchSpeed: 70f, shotsPerSecond: 0.5f));
+        while (session.Battle.Down < 2 && session.Flow.Step == FlowStep.Playing) session.Advance(Frame, Fire, press: false);
+        while (session.Flow.Step == FlowStep.Playing) session.Advance(Frame, default, press: false);
+        var hits = session.Battle.Enemies.Where(enemy => enemy.Alive).Select(enemy => enemy.HitsLeft).OrderBy(left => left).ToArray();
+        Assert.That(hits.Length, Is.EqualTo(6));
+
+        session.Resize(Fight.Tall);
+
+        Assert.That(session.Battle.Enemies.Count, Is.EqualTo(6));
+        Assert.That(session.Battle.Enemies.Where(enemy => enemy.Alive).Select(enemy => enemy.HitsLeft).OrderBy(left => left), Is.EqualTo(hits));
+    }
+
+    [Test]
     public void APauseHoldsEverythingUntilThePlayerGoesOn()
     {
         var session = Start(Easy, Easy);

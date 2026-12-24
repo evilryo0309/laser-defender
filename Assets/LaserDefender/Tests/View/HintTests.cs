@@ -17,6 +17,10 @@ public class HintTests
     private const float SpaceBox = 2.5f;
     // The ring is 5 units outside the disc and 3 wide.
     private const float RingAroundEnemy = 6.5f;
+    /// <summary>Seconds after which an end screen has all its words, and the score has rolled to its place.</summary>
+    private const float EverythingIsThere = 1.4f;
+    /// <summary>The horizon in the middle of the screen, below the ship line: its longest ticks, and the planet itself.</summary>
+    private const float TicksBegin = 14f, PlanetBegins = 34f;
 
     private static readonly string[] Looks = AssetDatabase.FindAssets("t:Look").Select(AssetDatabase.GUIDToAssetPath).ToArray();
 
@@ -179,6 +183,77 @@ public class HintTests
         }
     }
 
+    [Test]
+    public void AnEndScreenIsAsEasyToReadAfterThePhoneIsTurned(
+        [ValueSource(nameof(Looks))] string path, [Values] Turn turn, [Values] End end, [Values] bool chinese)
+    {
+        var (from, to) = turn == Turn.Upright ? (Shape.Sideways, Shape.Phone) : (Shape.Phone, Shape.Sideways);
+        var drawing = AssetDatabase.LoadAssetAtPath<Look>(path);
+        var turned = PlayTo(end, FieldOf(from), chinese);
+        var never = PlayTo(end, FieldOf(to), chinese);
+        turned.Session.Resize(FieldOf(to));
+
+        var (step, painted) = (turned.Session.Flow.Step, 0);
+        while (turned.Session.Flow.Step == step && turned.Session.Flow.Age < 4f)
+        {
+            foreach (var stage in new[] { turned, never })
+                for (var i = 0; i < 12; i++) stage.Advance(Frame, default, press: false);
+            if (turned.Session.Flow.Step != step || turned.Session.Flow.Age < EverythingIsThere) continue;
+            painted++;
+            Assert.That(SmallestLine(drawing, turned, to), Is.GreaterThan(SmallestLine(drawing, never, to) - 1f), "smaller than on a phone that was held this way from the start");
+            CheckRoomForWords(drawing, turned, to);
+        }
+
+        Assert.That(painted, Is.GreaterThan(0), "the end screen never showed");
+    }
+
+    private void CheckRoomForWords(Look drawing, Stage stage, Shape shape)
+    {
+        var (all, view) = LinesOn(drawing, stage, shape);
+        var lines = all.Where(line => line.yMax > view.Top + 48f * view.Unit).ToArray();
+        var (field, enemies) = (stage.Session.Battle.Field, stage.Session.Battle.Enemies);
+        Assert.That(lines.Where(line => line.yMax > field.ShipLine + TicksBegin && line.yMin < field.ShipLine + PlanetBegins), Is.Empty, "words on the horizon");
+        // On a phone held sideways the wave is dimmed behind the words, which has a test of its own.
+        if (field.Low) return;
+        foreach (var enemy in enemies.Where(enemy => enemy.Alive))
+            Assert.That(lines.Where(line => Gap(line, enemy) < enemy.Radius + RingAroundEnemy), Is.Empty, "words on the wave");
+    }
+
+    /// <returns>The height of the smallest line of words, in pixels of the page.</returns>
+    private float SmallestLine(Look drawing, Stage stage, Shape shape)
+    {
+        var (lines, view) = LinesOn(drawing, stage, shape);
+        return lines.Min(line => line.height) / view.Pixel;
+    }
+
+    private (IReadOnlyList<Rect>, View) LinesOn(Look drawing, Stage stage, Shape shape)
+    {
+        var (width, height) = SizeOf(shape);
+        var field = stage.Session.Battle.Field;
+        var view = View.Fit(width, height, field.Width, field.Height);
+        painter.Paint(view, () => drawing.Draw(painter, stage));
+        return (LinesOf(WordsOn(painter.Shapes)), view);
+    }
+
+    public enum Turn { Upright, Sideways }
+
+    public enum End { Lost, LostToTheBoss, Cleared, Won }
+
+    private static Stage PlayTo(End end, Field field, bool chinese)
+    {
+        if (end == End.Lost || end == End.LostToTheBoss)
+        {
+            var lost = OpenAt(end == End.Lost ? 0 : 3, field, chinese);
+            while (lost.Session.Flow.Step == FlowStep.Playing) lost.Advance(Frame, new Controls(target: field.Width / 2f), press: false);
+            Assert.That(lost.Session.Flow.Step, Is.EqualTo(FlowStep.Lost));
+            return lost;
+        }
+        var won = Open(Enumerable.Repeat(Easy, end == End.Won ? 1 : 2).ToArray(), field, chinese);
+        while (won.Session.Flow.Step == FlowStep.Playing) won.Advance(Frame, new Controls(target: field.Width / 2f, fire: true), press: false);
+        Assert.That(won.Session.Flow.Step, Is.EqualTo(end == End.Won ? FlowStep.Won : FlowStep.Cleared));
+        return won;
+    }
+
     /// <summary>How many pixels of an area have the color of the enemy.</summary>
     private static int BrightPurpleIn(Texture2D picture, View view, Rect area)
     {
@@ -216,13 +291,25 @@ public class HintTests
     /// <summary>A game at the start of a level, behind levels of one harmless enemy each.</summary>
     private static Stage OpenAt(int level, Field field, bool chinese)
     {
-        var easy = new Level(new[] { new Wave(new[] { new Row(1) }) }, marchSpeed: 0f, shotsPerSecond: 0f, watches: false);
-        var levels = Enumerable.Repeat(easy, level).Append(Levels.All[level]).ToArray();
-        var session = new Session(levels, field, seed: 7, best: 0, calm: false);
-        var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false);
-        stage.Advance(Frame, default, press: true);
-        while (session.Flow.Level < level) stage.Advance(Frame, new Controls(target: field.Width / 2f, fire: true), press: false);
+        var stage = Open(Enumerable.Repeat(Easy, level).Append(Levels.All[level]).ToArray(), field, chinese);
+        while (stage.Session.Flow.Level < level) stage.Advance(Frame, new Controls(target: field.Width / 2f, fire: true), press: false);
         return stage;
+    }
+
+    /// <summary>One harmless enemy.</summary>
+    private static readonly Level Easy = new Level(new[] { new Wave(new[] { new Row(1) }) }, marchSpeed: 0f, shotsPerSecond: 0f, watches: false);
+
+    private static Stage Open(Level[] levels, Field field, bool chinese)
+    {
+        var stage = new Stage(new Session(levels, field, seed: 7, best: 0, calm: false), chinese ? Words.Zh : Words.En, calm: false);
+        stage.Advance(Frame, default, press: true);
+        return stage;
+    }
+
+    private static Field FieldOf(Shape shape)
+    {
+        var (width, height) = SizeOf(shape);
+        return Field.Fit(width, height);
     }
 
     /// <summary>One piece of text on screen, with its color.</summary>
@@ -257,6 +344,25 @@ public class HintTests
                 if (box.width > SpaceBox || box.height > SpaceBox) words.Add(new Word(box, a.Ink));
             }
         return words;
+    }
+
+    /// <summary>The words that stand side by side, from the top of the screen to the bottom.</summary>
+    private static IReadOnlyList<Rect> LinesOf(IEnumerable<Word> words)
+    {
+        var lines = new List<Rect>();
+        foreach (var box in words.Select(word => word.Box).OrderBy(box => box.yMin))
+        {
+            var last = lines.Count - 1;
+            if (last < 0 || box.yMin > lines[last].yMax) lines.Add(box);
+            else lines[last] = Rect.MinMaxRect(Mathf.Min(lines[last].xMin, box.xMin), lines[last].yMin, Mathf.Max(lines[last].xMax, box.xMax), Mathf.Max(lines[last].yMax, box.yMax));
+        }
+        return lines;
+    }
+
+    private static float Gap(Rect box, Enemy enemy)
+    {
+        var at = new Vector2(enemy.X, enemy.Y);
+        return Vector2.Distance(at, new Vector2(Mathf.Clamp(at.x, box.xMin, box.xMax), Mathf.Clamp(at.y, box.yMin, box.yMax)));
     }
 
     private static Rect Around(IReadOnlyCollection<Word> words) => Rect.MinMaxRect(

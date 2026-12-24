@@ -98,6 +98,21 @@ public class StageTests
     }
 
     [Test]
+    public void AHitIsNotDrawnInTheOldPlaceAfterThePhoneIsTurned()
+    {
+        var stage = Open();
+        stage.Advance(Frame, default, press: true);
+        while (stage.Session.Flow.Step == FlowStep.Playing) stage.Advance(Frame, new Controls(fire: true), press: false);
+
+        stage.Session.Resize(Fight.Tall);
+        stage.Advance(Frame, default, press: false);
+
+        Assert.That(stage.Session.Flow.Step, Is.EqualTo(FlowStep.Cleared));
+        Assert.That(stage.Effects, Is.Empty);
+        Assert.That(stage.Shake, Is.EqualTo(0f));
+    }
+
+    [Test]
     public void ReducedMotionNeverShakes()
     {
         var stage = Open(calm: true);
