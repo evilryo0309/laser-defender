@@ -15,7 +15,7 @@ namespace Kit
         /// The unit for words and buttons. It is a field unit, or a pixel of the page where a field unit is smaller, so
         /// a size of 16 units is never drawn smaller than 16 pixels.
         /// </summary>
-        public float Unit => 1f;
+        public float Unit => Math.Max(1f, Pixel);
 
         private View(float left, float top, float right, float bottom, float scale, float pixel)
         {
@@ -36,7 +36,7 @@ namespace Kit
         }
 
         /// <summary>A size in field units that is never drawn smaller than a number of pixels of the page.</summary>
-        public float AtLeast(float units, float pixels) => units;
+        public float AtLeast(float units, float pixels) => Math.Max(units, pixels * Pixel);
 
         /// <param name="pixelY">Counted from the bottom, as Unity does.</param>
         public void ToField(float pixelX, float pixelY, out float x, out float y)

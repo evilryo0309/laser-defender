@@ -9,6 +9,17 @@ namespace Kit
         /// <summary>True when the words are Chinese and need the Chinese title font.</summary>
         public bool Chinese;
 
+        /// <param name="turned">True when starting again also means playing in the new shape of the screen.</param>
+        public string For(PauseChoice choice, bool turned)
+        {
+            switch (choice)
+            {
+                case PauseChoice.GoOn: return GoOn;
+                case PauseChoice.StartAgain: return turned ? StartThisWay : StartAgain;
+                default: return Title;
+            }
+        }
+
         public static readonly PauseWords Zh = new PauseWords
         {
             Chinese = true,

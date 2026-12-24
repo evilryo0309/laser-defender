@@ -23,6 +23,8 @@ namespace Kit
 
         public void Add(T what) => all.Add(new Moment<T> { What = what, Number = count++ });
 
+        public void Clear() => all.Clear();
+
         public void Tick(float dt)
         {
             for (var i = all.Count - 1; i >= 0; i--)
