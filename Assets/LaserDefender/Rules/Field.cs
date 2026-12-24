@@ -2,6 +2,26 @@ using System;
 
 namespace LaserDefender
 {
+    /// <summary>The bolts that the boss fires at once.</summary>
+    public readonly struct Fan
+    {
+        public readonly int Bolts;
+        /// <summary>Between two bolts, in radians. A boss that is close needs a wide one to leave room on the ground.</summary>
+        public readonly float Gap;
+        /// <summary>Seconds from one fan to the next.</summary>
+        public readonly float Every;
+        /// <summary>How fast they fly next to the other bolts of the level.</summary>
+        public readonly float Pace;
+
+        public Fan(int bolts, float gap, float every, float pace)
+        {
+            Bolts = bolts;
+            Gap = gap;
+            Every = every;
+            Pace = pace;
+        }
+    }
+
     /// <summary>
     /// The size of the playing field, in the units of the style sheet: 960 x 540 on a desktop, 390 x 844 on a phone, and
     /// about 844 x 346 on a phone held sideways. Y points down.
@@ -36,8 +56,9 @@ namespace LaserDefender
         /// <summary>The same for the bolt that is aimed at a ship that stands still.</summary>
         public readonly float AimedPace;
 
-        /// <summary>The boss is close on the low field, so its fan opens wider to leave the same gaps on the ground.</summary>
-        public readonly float FanSpread;
+        public readonly Fan Fan;
+        /// <summary>How large the ship and the bolts are next to those on the other fields.</summary>
+        public readonly float Small;
         /// <summary>Seconds a diver takes to the bottom of the field.</summary>
         public readonly float DiveFor;
 
@@ -51,7 +72,8 @@ namespace LaserDefender
             Width = width;
             Height = height;
             AimedPace = 1f;
-            FanSpread = 1f;
+            Fan = new Fan(bolts: 5, gap: 0.4f, every: 2.1f, pace: 0.9f);
+            Small = 1f;
             DiveFor = 1.6f;
             switch (shape)
             {
@@ -69,7 +91,8 @@ namespace LaserDefender
                     ShotSpeed = 400f;
                     // A bolt takes as long to land as on the wide field, so there is as much time to get away.
                     BoltPace = AimedPace = (ShipLine - LowWaveEnds) / WideFall;
-                    FanSpread = 1.4f;
+                    Small = 0.7f;
+                    Fan = new Fan(bolts: 3, gap: 0.68f, every: 2.8f, pace: 1.17f);
                     DiveFor = 1.25f;
                     break;
                 default:

@@ -51,7 +51,7 @@ namespace LaserDefender
 
         internal bool Touches(float x, float y, float radius)
         {
-            float dx = x - X, dy = y - Y, near = radius + HitRadius;
+            float dx = x - X, dy = y - Y, near = radius + HitRadius * field.Small;
             return Alive && SafeFor <= 0f && dx * dx + dy * dy < near * near;
         }
 

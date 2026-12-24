@@ -75,9 +75,6 @@ namespace LaserDefender
             /// <summary>The title of a phone held sideways has room for the words or for the wave.</summary>
             public bool ShowsWave => !(Field.Low && Flow.Step == FlowStep.Title);
 
-            /// <summary>How large a burst is next to one on a desktop.</summary>
-            public float BurstScale => Field.Low ? 0.7f : 1f;
-
             /// <summary>Where the words go: between the lowest enemy and the ship.</summary>
             public float WordsY => Field.Low ? LowWordsY : Field.ShipLine - (Field.Tall ? 142f : 90f) * Unit;
 
@@ -155,8 +152,8 @@ namespace LaserDefender
             foreach (var bolt in frame.Battle.Bolts)
             {
                 if (bolt.Aimed) shapes.Line(bolt.X - bolt.VX * 0.09f, bolt.Y - bolt.VY * 0.09f, bolt.X, bolt.Y, 3f, DialInk.Then);
-                shapes.Disc(bolt.X, bolt.Y, Bolt.Radius, DialInk.Then);
-                shapes.Disc(bolt.X, bolt.Y, 3f, DialInk.Night);
+                shapes.Disc(bolt.X, bolt.Y, Bolt.Radius * frame.Field.Small, DialInk.Then);
+                shapes.Disc(bolt.X, bolt.Y, 3f * frame.Field.Small, DialInk.Night);
             }
         }
 
@@ -169,13 +166,13 @@ namespace LaserDefender
                     Dial.Hit(frame.Shapes, at.X, at.Y, effect.Age);
                     break;
                 case What.EnemyDown:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, ScaleOf(at) * frame.BurstScale, DialInk.Now);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, ScaleOf(at) * frame.Field.Small, DialInk.Now);
                     break;
                 case What.ShipHit:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 0.8f * frame.BurstScale, DialInk.Then);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 0.8f * frame.Field.Small, DialInk.Then);
                     break;
                 case What.ShipDown:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 1.7f * frame.BurstScale, DialInk.Then);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 1.7f * frame.Field.Small, DialInk.Then);
                     break;
             }
         }
@@ -185,9 +182,9 @@ namespace LaserDefender
             var at = effect.What;
             var age = effect.Age;
             if (at.What == What.ShipDown && !frame.Stage.Calm)
-                Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, 30f, 1.2f * frame.BurstScale, DialInk.Now);
+                Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, 30f, 1.2f * frame.Field.Small, DialInk.Now);
             if (at.What != What.EnemyDown) return;
-            if (!frame.Stage.Calm) Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, frame.Field.EnemyRadius, ScaleOf(at) * frame.BurstScale, DialInk.Then);
+            if (!frame.Stage.Calm) Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, frame.Field.EnemyRadius, ScaleOf(at) * frame.Field.Small, DialInk.Then);
             if (age < 0.09f || age > 0.85f) return;
             var ink = DialInk.Light.Fade(1f - Curve.Seg(age, 0.65f, 0.85f));
             frame.Painter.Text(narrow, "+" + at.Points, at.X, at.Y + 9f - 14f * Curve.Out(Curve.Seg(age, 0.09f, 0.85f)), 26f * Mathf.Sqrt(ScaleOf(at)), ink);
@@ -253,7 +250,7 @@ namespace LaserDefender
             var shapes = frame.Shapes;
             var kick = 1f - Curve.Clamp01(ship.SinceShot / 0.16f);
             shapes.Push(ship.X, ship.Y + kick * 7f, ship.Drift * 0.3f);
-            DrawDart(shapes, frame.Field.Tall ? 60f : frame.Field.Low ? 50f : 58f, DialInk.Now, DialInk.Light);
+            DrawDart(shapes, frame.Field.Tall ? 60f : frame.Field.Low ? 44f : 58f, DialInk.Now, DialInk.Light);
             if (kick > 0f) shapes.Arc(0f, -29f, 14f + 16f * (1f - kick), Mathf.PI * 1.1f, Mathf.PI * 1.9f, 4f * kick, DialInk.Light);
             shapes.Pop();
 

@@ -20,10 +20,6 @@ namespace LaserDefender
 
         private const float Shiver = 0.45f, ReturnFor = 0.9f;
 
-        private const float FanEvery = 2.1f;
-        private const int FanBolts = 5;
-        private const float FanGap = 0.4f;
-
         private readonly Level level;
         private readonly Dice dice;
         private readonly List<Enemy> enemies = new List<Enemy>();
@@ -92,7 +88,7 @@ namespace LaserDefender
                 enemies.Add(new Enemy(boss ? EnemyKind.Boss : EnemyKind.Guard, i, boss ? Field.BossRadius : Field.EnemyRadius, boss ? BossHits : GuardHits));
             }
             untilDive = level.DiveEvery + ArriveEvery * formation.Count;
-            untilFan = FanEvery + ArriveFor;
+            untilFan = Field.Fan.Every + ArriveFor;
             foreach (var enemy in enemies) Settle(enemy);
         }
 
@@ -198,7 +194,7 @@ namespace LaserDefender
                 bolt.X += bolt.VX * dt;
                 bolt.Y += bolt.VY * dt;
                 bolts[i] = bolt;
-                var hit = Ship.Touches(bolt.X, bolt.Y, Bolt.Radius);
+                var hit = Ship.Touches(bolt.X, bolt.Y, Bolt.Radius * Field.Small);
                 if (hit) HitShip(log);
                 var gone = bolt.X < -40f || bolt.X > Field.Width + 40f || bolt.Y > Field.ShipY(Math.Clamp(bolt.X, 0f, Field.Width)) + 34f;
                 if (hit || gone) bolts.RemoveAt(i);
@@ -244,11 +240,11 @@ namespace LaserDefender
             if (!boss.Ready) return;
             untilFan -= dt;
             if (untilFan > 0f) return;
-            untilFan = FanEvery;
+            untilFan = Field.Fan.Every;
             // Half a gap to either side at random, so no place on the ground is always safe.
             var shift = dice.Next() - 0.5f;
-            for (var i = 0; i < FanBolts; i++)
-                Shoot(boss, (i - (FanBolts - 1) / 2f + shift) * FanGap * Field.FanSpread, level.BoltSpeed * Field.BoltPace * 0.9f, false, What.FanFired, log);
+            for (var i = 0; i < Field.Fan.Bolts; i++)
+                Shoot(boss, (i - (Field.Fan.Bolts - 1) / 2f + shift) * Field.Fan.Gap, level.BoltSpeed * Field.BoltPace * Field.Fan.Pace, false, What.FanFired, log);
         }
 
         private void SendDiver(float dt)
