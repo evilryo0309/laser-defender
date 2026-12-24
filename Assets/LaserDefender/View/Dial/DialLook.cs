@@ -248,6 +248,7 @@ namespace LaserDefender
             var ship = frame.Battle.Ship;
             if (!ship.Alive) return;
             var shapes = frame.Shapes;
+            var small = frame.Field.Small;
             var kick = 1f - Curve.Clamp01(ship.SinceShot / 0.16f);
             shapes.Push(ship.X, ship.Y + kick * 7f, ship.Drift * 0.3f);
             DrawDart(shapes, frame.Field.Tall ? 60f : frame.Field.Low ? 44f : 58f, DialInk.Now, DialInk.Light);
@@ -255,14 +256,14 @@ namespace LaserDefender
             shapes.Pop();
 
             if (ship.SafeFor > 0f)
-                shapes.Arc(ship.X, ship.Y, 42f, Dial.Up, Dial.Up + Dial.Turn * ship.SafeFor / Ship.SafeAfterHit, 3f, DialInk.Now);
+                shapes.Arc(ship.X, ship.Y, 42f * small, Dial.Up, Dial.Up + Dial.Turn * ship.SafeFor / Ship.SafeAfterHit, 3f, DialInk.Now);
             var watch = frame.Battle.Watch;
             if (watch <= 0f || frame.Flow.Step != FlowStep.Playing) return;
             // The wave's aim closes like the hand of a clock.
-            var reach = Curve.Mix(74f, 48f, Curve.Out(watch));
+            var reach = Curve.Mix(74f, 48f, Curve.Out(watch)) * small;
             shapes.Ring(ship.X, ship.Y, reach, 1.5f, DialInk.ThenDark);
             shapes.Arc(ship.X, ship.Y, reach, Dial.Up, Dial.Up + Dial.Turn * watch, 4f, DialInk.Then);
-            for (var i = 0; i < 4; i++) Dial.TickMark(shapes, ship.X, ship.Y, i / 4f * Dial.Turn, reach - 6f, reach + 8f, 3f, DialInk.Then);
+            for (var i = 0; i < 4; i++) Dial.TickMark(shapes, ship.X, ship.Y, i / 4f * Dial.Turn, reach - 6f * small, reach + 8f * small, 3f, DialInk.Then);
         }
 
         private static void DrawDart(Shapes shapes, float size, Ink ink, Ink spine)
