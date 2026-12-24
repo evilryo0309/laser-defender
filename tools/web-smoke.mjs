@@ -147,7 +147,7 @@ export async function openPage(buildDir, { readyText, query = '', screen }) {
     send = (method, params) => command(method, params, sessionId);
     for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
     if (screen) await send('Emulation.setDeviceMetricsOverride', screen);
-    if (screen?.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    if (screen?.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     await send('Page.navigate', { url: url + query });
     return {
       log,
@@ -158,6 +158,18 @@ export async function openPage(buildDir, { readyText, query = '', screen }) {
         const deadline = Date.now() + timeoutMs;
         while (!ready && Date.now() < deadline) await sleep(100);
         return ready;
+      },
+      /** Turns the phone, or drags the window. */
+      resize: (next) => send('Emulation.setDeviceMetricsOverride', next),
+      /** Looks at another tab for a moment, which hides this page, and comes back. */
+      async leave() {
+        const other = await command('Target.createTarget', { url: 'about:blank' });
+        await command('Target.activateTarget', { targetId: other.targetId });
+        await sleep(600);
+        const { result } = await send('Runtime.evaluate', { expression: 'document.visibilityState', returnByValue: true });
+        await command('Target.closeTarget', { targetId: other.targetId });
+        await send('Page.bringToFront');
+        if (result.value !== 'hidden') throw new Error('Chrome did not hide the page behind another tab');
       },
       async evaluate(expression) {
         const { result } = await send('Runtime.evaluate', { expression, returnByValue: true });

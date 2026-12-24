@@ -9,12 +9,12 @@ public class PauseProbeTests
     [Test]
     public void AScriptFindsTheCornerButtonsInPixelsOfThePage() => Assert.That(
         PauseProbe.Describe(new Pause(), PauseWords.En, Half, canPause: true),
-        Is.EqualTo("\"pause\":\"Off\",\"buttons\":{\"Sound\":[370,30,56,56],\"Pause\":[314,30,56,56]}"));
+        Is.EqualTo("\"paused\":null,\"buttons\":{\"Sound\":[370,30,56,56],\"Pause\":[314,30,56,56]}"));
 
     [Test]
     public void AScreenWithoutAPauseHasNoPauseButton() => Assert.That(
         PauseProbe.Describe(new Pause(), PauseWords.En, Half, canPause: false),
-        Is.EqualTo("\"pause\":\"Off\",\"buttons\":{\"Sound\":[370,30,56,56]}"));
+        Is.EqualTo("\"paused\":null,\"buttons\":{\"Sound\":[370,30,56,56]}"));
 
     [Test]
     public void ThePauseScreenGivesItsChoicesInstead()
@@ -24,7 +24,7 @@ public class PauseProbeTests
 
         var text = PauseProbe.Describe(pause, PauseWords.En, Half, canPause: true);
 
-        Assert.That(text, Does.StartWith("\"pause\":\"Menu\",\"buttons\":{\"Sound\":[370,30,56,56],\"GoOn\":[200,"));
+        Assert.That(text, Does.StartWith("\"paused\":\"Menu\",\"buttons\":{\"Sound\":[370,30,56,56],\"GoOn\":[200,"));
         Assert.That(text, Does.Contain("\"StartAgain\":[200,"));
         Assert.That(text, Does.Contain("\"Title\":[200,"));
         Assert.That(text, Does.Not.Contain("\"Pause\""));

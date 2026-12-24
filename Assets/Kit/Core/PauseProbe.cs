@@ -13,7 +13,8 @@ namespace Kit
             var buttons = new List<string> { Button("Sound", new Zone(Corner.X(view, CornerButton.Sound), Corner.Y(view), size, size), view) };
             if (canPause && !pause.IsOn) buttons.Add(Button("Pause", new Zone(Corner.X(view, CornerButton.Pause), Corner.Y(view), size, size), view));
             foreach (var button in PauseScreen.Lay(pause, words, view).Buttons) buttons.Add(Button(button.Choice.ToString(), button.Zone, view));
-            return $"\"pause\":\"{pause.Step}\",\"buttons\":{{{string.Join(",", buttons)}}}";
+            var paused = pause.IsOn ? $"\"{pause.Step}\"" : "null";
+            return $"\"paused\":{paused},\"buttons\":{{{string.Join(",", buttons)}}}";
         }
 
         private static string Button(string name, in Zone zone, in View view)
