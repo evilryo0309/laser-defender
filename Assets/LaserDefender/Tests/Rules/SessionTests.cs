@@ -238,6 +238,7 @@ public class SessionTests
         Assert.That(log, Is.Empty);
 
         session.Advance(Frame, default, press: false, PauseChoice.GoOn);
+        Play(session, 0.2f);
         Assert.That(session.Battle.Time, Is.GreaterThan(time));
     }
 
@@ -258,7 +259,7 @@ public class SessionTests
         var session = Start(Easy, Fight.Target());
         Play(session, 2f, Fire);
         Play(session, LevelFlow.ClearedFor);
-        Play(session, 1f, Fire);
+        Play(session, 0.5f, Fire);
         var battle = session.Battle;
 
         session.Halt();

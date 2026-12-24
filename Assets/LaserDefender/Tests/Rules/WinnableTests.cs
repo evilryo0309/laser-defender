@@ -33,6 +33,8 @@ public class WinnableTests
     {
         private const float LookEvery = 0.2f;
         private const float Room = 44f;
+        /// <summary>A bolt this far above or below the ship can still hit it.</summary>
+        private const float Near = Ship.HitRadius + Bolt.Radius;
 
         private readonly Field field;
         private float nextLook;
@@ -63,15 +65,17 @@ public class WinnableTests
             var danger = battle.Watch > 0f && Math.Abs(x - ship.X) < 70f ? 2000f : 0f;
             foreach (var bolt in battle.Bolts)
             {
-                var landsIn = (field.ShipY(bolt.X) - bolt.Y) / bolt.VY;
-                if (landsIn < -0.1f || landsIn > 1.1f) continue;
+                float landsIn = (field.ShipY(bolt.X) - bolt.Y) / bolt.VY, near = Near / bolt.VY;
+                if (landsIn < -near || landsIn > 1.1f) continue;
                 var landsAt = bolt.X + bolt.VX * landsIn;
-                var shipThen = ship.X + Math.Sign(x - ship.X) * Math.Min(Math.Abs(x - ship.X), Ship.Speed * Math.Max(0f, landsIn));
-                if (Math.Abs(landsAt - shipThen) < Room) danger += 3000f / (0.3f + Math.Max(0f, landsIn));
+                float from = ShipAfter(landsIn - near), to = ShipAfter(landsIn + near);
+                if (landsAt > Math.Min(from, to) - Room && landsAt < Math.Max(from, to) + Room) danger += 3000f / (0.3f + Math.Max(0f, landsIn));
             }
             foreach (var diver in battle.Enemies.Where(e => e.Alive && e.IsDiving && e.Y < field.Height))
                 if (Math.Abs(diver.X - x) < diver.Radius + Room) danger += 4000f;
             return danger;
+
+            float ShipAfter(float seconds) => ship.X + Math.Sign(x - ship.X) * Math.Min(Math.Abs(x - ship.X), Ship.Speed * Math.Max(0f, seconds));
         }
 
         private static float Distance(Battle battle, float x)
