@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Kit;
+using LaserDefender;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>Plays the start of a level and reads where the look puts its words.</summary>
+public class HintTests
+{
+    private const float Frame = 1f / 60f;
+    private const int PaintEvery = 3;
+    private const float LevelNameIsGone = 1.9f;
+    // A space has nothing in it, but the font gives it a box of two pixels.
+    private const float SpaceBox = 2.5f;
+
+    private static readonly string[] Looks = AssetDatabase.FindAssets("t:Look").Select(AssetDatabase.GUIDToAssetPath).ToArray();
+
+    private RenderTexture target;
+    private Painter painter;
+
+    [SetUp]
+    public void OpenPainter()
+    {
+        painter = new Painter(Shader.Find("Kit/Paint"));
+        target = new RenderTexture(16, 16, 0, RenderTextureFormat.ARGB32);
+        RenderTexture.active = target;
+    }
+
+    [TearDown]
+    public void ClosePainter()
+    {
+        RenderTexture.active = null;
+        painter.Dispose();
+        target.Release();
+    }
+
+    [Test]
+    public void TheHintIsNeverDrawnOverOtherWords(
+        [ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese, [Values(0, 1, 2, 3)] int level,
+        [Values(0f, 0.35f, 0.5f, 0.65f, 1f)] float place)
+    {
+        var hints = 0;
+        Watch(path, tall, chinese, level, place, (words, _) =>
+        {
+            var hint = words.Where(IsHint).ToArray();
+            if (hint.Length == 0) return;
+            hints++;
+            var box = Around(hint);
+            Assert.That(words.Any(word => !IsHint(word) && word.Box.Overlaps(box)), Is.False, "the hint is on top of other words");
+        });
+
+        Assert.That(hints, Is.GreaterThan(0), "the hint never showed");
+    }
+
+    [Test]
+    public void NoWordIsCutByTheEdgeOfTheScreen(
+        [ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese, [Values(0f, 1f)] float place)
+    {
+        Watch(path, tall, chinese, 0, place, (words, view) =>
+        {
+            var box = Around(words);
+            Assert.That(box.xMin, Is.GreaterThanOrEqualTo(view.Left), "cut on the left");
+            Assert.That(box.xMax, Is.LessThanOrEqualTo(view.Right), "cut on the right");
+            Assert.That(box.yMin, Is.GreaterThanOrEqualTo(view.Top), "cut at the top");
+            Assert.That(box.yMax, Is.LessThanOrEqualTo(view.Bottom), "cut at the bottom");
+        });
+    }
+
+    [Test]
+    public void ThePlayerReadsTheHintBeforeTheFirstAimedShot([ValueSource(nameof(Looks))] string path, [Values] bool tall)
+    {
+        var (stage, read) = (default(Stage), false);
+        Watch(path, tall, chinese: false, level: 0, place: 0.5f, (words, _) =>
+        {
+            if (!stage.Session.Battle.Bolts.Any(bolt => bolt.Aimed)) read |= words.Any(IsHint);
+        }, opened => stage = opened);
+
+        Assert.That(read, Is.True);
+    }
+
+    /// <summary>Holds the ship at a share of its way from left to right, and looks at every few frames until it is hit or the hint has had its time.</summary>
+    private void Watch(string path, bool tall, bool chinese, int level, float place, Action<IReadOnlyList<Word>, View> look, Action<Stage> opened = null)
+    {
+        var (width, height) = tall ? (390, 844) : (1440, 900);
+        var field = Field.Fit(width, height);
+        var view = View.Fit(width, height, field.Width, field.Height);
+        var drawing = AssetDatabase.LoadAssetAtPath<Look>(path);
+        var stage = OpenAt(level, field, chinese);
+        opened?.Invoke(stage);
+
+        var controls = new Controls(target: Mathf.Lerp(field.ShipMin, field.ShipMax, place));
+        for (var frame = 0; stage.Session.Flow.Step == FlowStep.Playing && stage.Session.Flow.Age < LevelNameIsGone + 1.5f; frame++)
+        {
+            stage.Advance(Frame, controls, press: false);
+            // Until the iris is open it covers the words, and the year from the title rolls out of the score under it.
+            if (frame % PaintEvery != 0 || stage.Session.Flow.Age < Dial.IrisFor) continue;
+            painter.Paint(view, () => drawing.Draw(painter, stage));
+            look(WordsOn(painter.Shapes), view);
+        }
+    }
+
+    /// <summary>A game at the start of a level, behind levels of one harmless enemy each.</summary>
+    private static Stage OpenAt(int level, Field field, bool chinese)
+    {
+        var easy = new Level(new[] { new Wave(new[] { new Row(1) }) }, marchSpeed: 0f, shotsPerSecond: 0f, watches: false);
+        var levels = Enumerable.Repeat(easy, level).Append(Levels.All[level]).ToArray();
+        var session = new Session(levels, field, seed: 7, best: 0, calm: false);
+        var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false);
+        stage.Advance(Frame, default, press: true);
+        while (session.Flow.Level < level) stage.Advance(Frame, new Controls(target: field.Width / 2f, fire: true), press: false);
+        return stage;
+    }
+
+    /// <summary>One piece of text on screen, with its color.</summary>
+    private readonly struct Word
+    {
+        public readonly Rect Box;
+        public readonly Ink Ink;
+
+        public Word(Rect box, Ink ink)
+        {
+            Box = box;
+            Ink = ink;
+        }
+    }
+
+    /// <summary>In play, only the hint is written in the color of the enemy.</summary>
+    private static bool IsHint(Word word) => (word.Ink.R, word.Ink.G, word.Ink.B) == (DialInk.Then.R, DialInk.Then.G, DialInk.Then.B);
+
+    // Every font has its own material, and material 0 holds the shapes. Two triangles make a letter.
+    private static IReadOnlyList<Word> WordsOn(Shapes shapes)
+    {
+        var words = new List<Word>();
+        foreach (var batch in shapes.Batches.Where(batch => batch.Material != 0))
+            for (var i = batch.Start; i < batch.Start + batch.Count; i += 3)
+            {
+                Vertex a = shapes.Vertices[shapes.Triangles[i]], b = shapes.Vertices[shapes.Triangles[i + 1]], c = shapes.Vertices[shapes.Triangles[i + 2]];
+                if (a.Ink.A == 0) continue;
+                var box = Rect.MinMaxRect(Mathf.Min(a.X, b.X, c.X), Mathf.Min(a.Y, b.Y, c.Y), Mathf.Max(a.X, b.X, c.X), Mathf.Max(a.Y, b.Y, c.Y));
+                if (box.width > SpaceBox || box.height > SpaceBox) words.Add(new Word(box, a.Ink));
+            }
+        return words;
+    }
+
+    private static Rect Around(IReadOnlyCollection<Word> words) => Rect.MinMaxRect(
+        words.Min(word => word.Box.xMin), words.Min(word => word.Box.yMin), words.Max(word => word.Box.xMax), words.Max(word => word.Box.yMax));
+}
