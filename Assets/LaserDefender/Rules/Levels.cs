@@ -28,15 +28,17 @@ namespace LaserDefender
 
     public sealed class Wave
     {
-        public readonly Row[] Wide, Tall;
+        public readonly Row[] Wide, Tall, Low;
         public readonly March March;
         public readonly int Escorts;
 
         /// <param name="tall">The rows for a phone, where fewer enemies fit side by side. Null uses the same rows.</param>
-        public Wave(Row[] wide, Row[] tall = null, March march = March.Together, int escorts = 0)
+        /// <param name="low">The rows for a phone held sideways, which has room for two. Null uses the wide ones.</param>
+        public Wave(Row[] wide, Row[] tall = null, March march = March.Together, int escorts = 0, Row[] low = null)
         {
             Wide = wide;
             Tall = tall ?? wide;
+            Low = low ?? wide;
             March = march;
             Escorts = escorts;
         }
@@ -84,15 +86,18 @@ namespace LaserDefender
             new Level(new[]
             {
                 new Wave(new[] { new Row(4), new Row(4) }, new[] { new Row(2), new Row(2), new Row(2) }, March.Crossing),
-                new Wave(new[] { new Row(3), new Row(3), new Row(3) }, new[] { new Row(2), new Row(3), new Row(2) }, March.Crossing),
-                new Wave(new[] { new Row(5), new Row(4), new Row(3) }, new[] { new Row(2), new Row(2), new Row(2), new Row(2) }, March.Crossing),
+                new Wave(new[] { new Row(3), new Row(3), new Row(3) }, new[] { new Row(2), new Row(3), new Row(2) }, March.Crossing,
+                    low: new[] { new Row(5), new Row(4) }),
+                new Wave(new[] { new Row(5), new Row(4), new Row(3) }, new[] { new Row(2), new Row(2), new Row(2), new Row(2) }, March.Crossing,
+                    low: new[] { new Row(6), new Row(6) }),
             }, marchSpeed: 120f, shotsPerSecond: 0.17f, boltSpeed: 260f),
 
             new Level(new[]
             {
                 new Wave(new[] { new Row(5), new Row(4) }, new[] { new Row(3), new Row(2), new Row(3) }),
                 new Wave(new[] { new Row(4), new Row(5) }, new[] { new Row(2), new Row(3), new Row(2) }),
-                new Wave(new[] { new Row(5), new Row(4), new Row(5) }, new[] { new Row(3), new Row(2), new Row(3), new Row(2) }),
+                new Wave(new[] { new Row(5), new Row(4), new Row(5) }, new[] { new Row(3), new Row(2), new Row(3), new Row(2) },
+                    low: new[] { new Row(6), new Row(5) }),
             }, marchSpeed: 90f, shotsPerSecond: 0.1f, boltSpeed: 270f, diveEvery: 1.7f),
 
             new Level(new[] { Wave.Boss(escorts: 6) }, marchSpeed: 80f, shotsPerSecond: 0.12f, boltSpeed: 250f),

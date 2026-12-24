@@ -91,4 +91,39 @@ public class LevelFlowTests
         title.Lose();
         Assert.That(title.Step, Is.EqualTo(FlowStep.Title));
     }
+
+    [Test]
+    public void ALevelCanStartAgainBeforeItEnds()
+    {
+        var flow = Playing();
+        flow.Clear();
+        flow.Tick(LevelFlow.ClearedFor);
+        flow.Tick(5f);
+
+        flow.Restart();
+
+        Assert.That((flow.Step, flow.Level, flow.Age), Is.EqualTo((FlowStep.Playing, 1, 0f)));
+    }
+
+    [Test]
+    public void AClearedLevelThatStartsAgainIsTheSameLevel()
+    {
+        var flow = Playing();
+        flow.Clear();
+
+        flow.Restart();
+
+        Assert.That((flow.Step, flow.Level), Is.EqualTo((FlowStep.Playing, 0)));
+    }
+
+    [Test]
+    public void ALevelCanBeLeftForTheTitle()
+    {
+        var flow = Playing();
+        flow.Tick(5f);
+
+        flow.Leave();
+
+        Assert.That((flow.Step, flow.Age), Is.EqualTo((FlowStep.Title, 0f)));
+    }
 }

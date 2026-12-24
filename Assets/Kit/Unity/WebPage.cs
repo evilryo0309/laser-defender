@@ -16,6 +16,8 @@ namespace Kit
         [DllImport("__Internal")] private static extern int KitFingerFirst();
         [DllImport("__Internal")] private static extern void KitShareState(string json);
         [DllImport("__Internal")] private static extern void KitSleepWhenHidden();
+        [DllImport("__Internal")] private static extern int KitWasLeft();
+        [DllImport("__Internal")] private static extern float KitPixelRatio();
 
         public static bool ReducedMotion => KitReducedMotion() != 0;
 
@@ -26,11 +28,19 @@ namespace Kit
         public static void ShareState(string json) => KitShareState(json);
 
         public static void SleepWhenHidden() => KitSleepWhenHidden();
+
+        /// <summary>True once after the player left the page and came back. It needs <see cref="SleepWhenHidden"/>.</summary>
+        public static bool WasLeft() => KitWasLeft() != 0;
+
+        /// <summary>Screen pixels in one pixel of the page.</summary>
+        public static float PixelRatio => KitPixelRatio();
 #else
         public static bool ReducedMotion => false;
         public static bool FingerFirst => false;
         public static void ShareState(string json) { }
         public static void SleepWhenHidden() { }
+        public static bool WasLeft() => false;
+        public static float PixelRatio => 1f;
 #endif
     }
 }

@@ -29,6 +29,15 @@ namespace LaserDefender
             X = field.Width / 2f;
         }
 
+        /// <summary>The same ship at the same share of the way across another field.</summary>
+        internal Ship(Ship other, Field field)
+        {
+            this.field = field;
+            X = Math.Clamp(other.X / other.field.Width * field.Width, field.ShipMin, field.ShipMax);
+            HitsLeft = other.HitsLeft;
+            SafeFor = other.SafeFor;
+        }
+
         internal void Move(float dt, in Controls controls)
         {
             SafeFor = Math.Max(0f, SafeFor - dt);
@@ -51,7 +60,7 @@ namespace LaserDefender
 
         internal bool Touches(float x, float y, float radius)
         {
-            float dx = x - X, dy = y - Y, near = radius + HitRadius;
+            float dx = x - X, dy = y - Y, near = radius + HitRadius * field.Small;
             return Alive && SafeFor <= 0f && dx * dx + dy * dy < near * near;
         }
 

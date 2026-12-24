@@ -9,6 +9,8 @@ namespace Kit
         private readonly AudioSource effects, music;
         private readonly Dictionary<Sound, AudioClip> clips = new Dictionary<Sound, AudioClip>();
 
+        private bool paused;
+
         public Speaker(GameObject owner)
         {
             effects = owner.AddComponent<AudioSource>();
@@ -20,6 +22,19 @@ namespace Kit
         {
             get => AudioListener.volume == 0f;
             set => AudioListener.volume = value ? 0f : 1f;
+        }
+
+        /// <summary>Holds the music where it is. A sound that has begun plays to its end.</summary>
+        public bool Paused
+        {
+            get => paused;
+            set
+            {
+                if (paused == value) return;
+                paused = value;
+                if (paused) music.Pause();
+                else music.UnPause();
+            }
         }
 
         public void Play(Sound sound) => effects.PlayOneShot(ClipOf(sound, false));

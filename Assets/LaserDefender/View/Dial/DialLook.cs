@@ -30,15 +30,17 @@ namespace LaserDefender
             DrawPlanet(frame);
             DrawShots(frame);
             foreach (var effect in stage.Effects) DrawBehind(frame, effect);
-            foreach (var enemy in frame.Battle.Enemies) DrawEnemy(frame, enemy);
+            if (frame.ShowsWave)
+                foreach (var enemy in frame.Battle.Enemies) DrawEnemy(frame, enemy);
             DrawShip(frame);
             foreach (var effect in stage.Effects) DrawInFront(frame, effect);
             painter.Shapes.Pop();
 
+            if (frame.Field.Low && frame.Flow.Step == FlowStep.Lost) DimWave(frame);
             DrawStatus(frame);
             DrawWords(frame);
             DrawIris(frame);
-            DrawMuteButton(frame);
+            DrawButtons(frame);
         }
 
         /// <summary>What every part of one frame needs.</summary>
@@ -68,8 +70,29 @@ namespace LaserDefender
             public float Rim => Field.ShipLine + PlanetGap;
             public float Center => Rim + Radius;
 
+            /// <summary>What the words are laid out in, so they are never too small to read.</summary>
+            public float Unit => View.Unit;
+
+            /// <summary>The title of a phone held sideways has room for the words or for the wave.</summary>
+            public bool ShowsWave => !(Field.Low && Flow.Step == FlowStep.Title);
+
             /// <summary>Where the words go: between the lowest enemy and the ship.</summary>
-            public float WordsY => Field.Tall ? Field.ShipLine - 142f : 318f;
+            public float WordsY => Field.Low ? LowWordsY : Field.ShipLine - (Field.Tall ? 142f : 90f) * Unit;
+
+            private float LowWordsY
+            {
+                get
+                {
+                    switch (Flow.Step)
+                    {
+                        // The wave is still there, and the ship is not.
+                        case FlowStep.Lost: return Field.LowWaveEnds + 35f * Unit;
+                        case FlowStep.Won: return Field.ShipLine - 90f * Unit;
+                        case FlowStep.Cleared: return Field.ShipLine - 66f * Unit;
+                        default: return Field.ShipLine - 76f * Unit;
+                    }
+                }
+            }
         }
 
         private static void DrawSky(in DialFrame frame)
@@ -120,7 +143,7 @@ namespace LaserDefender
         private void DrawScore(in DialFrame frame, Ink ink)
         {
             var y = frame.Rim + (frame.Field.Height - frame.Rim) * 0.53f;
-            Dial.Digits(frame.Painter, wide, frame.Stage.Digits, frame.Middle, y, frame.Field.Tall ? 78f : 62f, frame.Field.Width - 30f, ink);
+            Dial.Digits(frame.Painter, wide, frame.Stage.Digits, frame.Middle, y, frame.Field.Tall ? 78f : frame.Field.Low ? 34f : 62f, frame.Field.Width - 30f, ink);
         }
 
         private static void DrawShots(in DialFrame frame)
@@ -130,8 +153,8 @@ namespace LaserDefender
             foreach (var bolt in frame.Battle.Bolts)
             {
                 if (bolt.Aimed) shapes.Line(bolt.X - bolt.VX * 0.09f, bolt.Y - bolt.VY * 0.09f, bolt.X, bolt.Y, 3f, DialInk.Then);
-                shapes.Disc(bolt.X, bolt.Y, Bolt.Radius, DialInk.Then);
-                shapes.Disc(bolt.X, bolt.Y, 3f, DialInk.Night);
+                shapes.Disc(bolt.X, bolt.Y, Bolt.Radius * frame.Field.Small, DialInk.Then);
+                shapes.Disc(bolt.X, bolt.Y, 3f * frame.Field.Small, DialInk.Night);
             }
         }
 
@@ -144,13 +167,13 @@ namespace LaserDefender
                     Dial.Hit(frame.Shapes, at.X, at.Y, effect.Age);
                     break;
                 case What.EnemyDown:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, ScaleOf(at), DialInk.Now);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, ScaleOf(at) * frame.Field.Small, DialInk.Now);
                     break;
                 case What.ShipHit:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 0.8f, DialInk.Then);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 0.8f * frame.Field.Small, DialInk.Then);
                     break;
                 case What.ShipDown:
-                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 1.7f, DialInk.Then);
+                    Dial.Burst(frame.Shapes, at.X, at.Y, effect.Age, 1.7f * frame.Field.Small, DialInk.Then);
                     break;
             }
         }
@@ -160,9 +183,9 @@ namespace LaserDefender
             var at = effect.What;
             var age = effect.Age;
             if (at.What == What.ShipDown && !frame.Stage.Calm)
-                Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, 30f, 1.2f, DialInk.Now);
+                Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, 30f, 1.2f * frame.Field.Small, DialInk.Now);
             if (at.What != What.EnemyDown) return;
-            if (!frame.Stage.Calm) Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, frame.Field.EnemyRadius, ScaleOf(at), DialInk.Then);
+            if (!frame.Stage.Calm) Dial.Shards(frame.Shapes, at.X, at.Y, age, effect.Number, frame.Field.EnemyRadius, ScaleOf(at) * frame.Field.Small, DialInk.Then);
             if (age < 0.09f || age > 0.85f) return;
             var ink = DialInk.Light.Fade(1f - Curve.Seg(age, 0.65f, 0.85f));
             frame.Painter.Text(narrow, "+" + at.Points, at.X, at.Y + 9f - 14f * Curve.Out(Curve.Seg(age, 0.09f, 0.85f)), 26f * Mathf.Sqrt(ScaleOf(at)), ink);
@@ -226,21 +249,22 @@ namespace LaserDefender
             var ship = frame.Battle.Ship;
             if (!ship.Alive) return;
             var shapes = frame.Shapes;
+            var small = frame.Field.Small;
             var kick = 1f - Curve.Clamp01(ship.SinceShot / 0.16f);
             shapes.Push(ship.X, ship.Y + kick * 7f, ship.Drift * 0.3f);
-            DrawDart(shapes, frame.Field.Tall ? 60f : 58f, DialInk.Now, DialInk.Light);
+            DrawDart(shapes, frame.Field.Tall ? 60f : frame.Field.Low ? 44f : 58f, DialInk.Now, DialInk.Light);
             if (kick > 0f) shapes.Arc(0f, -29f, 14f + 16f * (1f - kick), Mathf.PI * 1.1f, Mathf.PI * 1.9f, 4f * kick, DialInk.Light);
             shapes.Pop();
 
             if (ship.SafeFor > 0f)
-                shapes.Arc(ship.X, ship.Y, 42f, Dial.Up, Dial.Up + Dial.Turn * ship.SafeFor / Ship.SafeAfterHit, 3f, DialInk.Now);
+                shapes.Arc(ship.X, ship.Y, 42f * small, Dial.Up, Dial.Up + Dial.Turn * ship.SafeFor / Ship.SafeAfterHit, 3f, DialInk.Now);
             var watch = frame.Battle.Watch;
             if (watch <= 0f || frame.Flow.Step != FlowStep.Playing) return;
             // The wave's aim closes like the hand of a clock.
-            var reach = Curve.Mix(74f, 48f, Curve.Out(watch));
+            var reach = Curve.Mix(74f, 48f, Curve.Out(watch)) * small;
             shapes.Ring(ship.X, ship.Y, reach, 1.5f, DialInk.ThenDark);
             shapes.Arc(ship.X, ship.Y, reach, Dial.Up, Dial.Up + Dial.Turn * watch, 4f, DialInk.Then);
-            for (var i = 0; i < 4; i++) Dial.TickMark(shapes, ship.X, ship.Y, i / 4f * Dial.Turn, reach - 6f, reach + 8f, 3f, DialInk.Then);
+            for (var i = 0; i < 4; i++) Dial.TickMark(shapes, ship.X, ship.Y, i / 4f * Dial.Turn, reach - 6f * small, reach + 8f * small, 3f, DialInk.Then);
         }
 
         private static void DrawDart(Shapes shapes, float size, Ink ink, Ink spine)
@@ -252,16 +276,16 @@ namespace LaserDefender
         private void DrawStatus(in DialFrame frame)
         {
             if (frame.Flow.Step == FlowStep.Title) return;
-            var view = frame.View;
+            var (view, unit) = (frame.View, frame.Unit);
             for (var i = 0; i < Ship.Hits; i++)
             {
                 var left = i < frame.Battle.Ship.HitsLeft;
-                frame.Shapes.Push(view.Left + 26f + i * 24f, view.Top + 30f);
-                DrawDart(frame.Shapes, 20f, left ? DialInk.Now : DialInk.ThenDark, left ? DialInk.Light : DialInk.ThenDark);
+                frame.Shapes.Push(view.Left + (26f + i * 24f) * unit, view.Top + 30f * unit);
+                DrawDart(frame.Shapes, 20f * unit, left ? DialInk.Now : DialInk.ThenDark, left ? DialInk.Light : DialInk.ThenDark);
                 frame.Shapes.Pop();
             }
             var level = frame.Flow.Level;
-            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], frame.Middle, view.Top + 31f, 15f, DialInk.Light.Fade(0.75f));
+            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], frame.Middle, view.Top + (frame.Field.Low ? 26f : 31f) * unit, 15f * unit, DialInk.Light.Fade(0.75f));
         }
 
         private void DrawWords(in DialFrame frame)
@@ -273,12 +297,12 @@ namespace LaserDefender
                     DrawTitle(frame);
                     return;
                 case FlowStep.Playing:
-                    if (age < LevelNameFor) Title(frame, words.LevelNames[frame.Flow.Level], y, 46f, age - 0.25f, DialInk.Light.Fade(1f - Curve.Seg(age, 1.5f, LevelNameFor)));
+                    if (age < LevelNameFor) Title(frame, words.LevelNames[frame.Flow.Level], y, frame.Field.Low ? 36f : 46f, age - 0.25f, DialInk.Light.Fade(1f - Curve.Seg(age, 1.5f, LevelNameFor)));
                     else if (frame.Battle.Watch > 0f) DrawHint(frame);
                     return;
                 case FlowStep.Cleared:
-                    Title(frame, words.Cleared, y, 54f, age - 0.5f, DialInk.Light);
-                    if (age > 0.8f) Points(frame, y + 40f);
+                    Title(frame, words.Cleared, y, frame.Field.Low ? 36f : 54f, age - 0.5f, DialInk.Light);
+                    if (age > 0.8f) Points(frame, y + (frame.Field.Low ? 28f : 40f) * frame.Unit);
                     return;
                 case FlowStep.Lost:
                     DrawEnd(frame, words.Lost, words.TryAgain);
@@ -292,38 +316,47 @@ namespace LaserDefender
         /// <summary>Over the ship, but never past the side of the screen.</summary>
         private void DrawHint(in DialFrame frame)
         {
-            const float size = 16f;
+            var size = 16f * frame.Unit;
             var (text, view, ship) = (frame.Words.KeepMoving, frame.View, frame.Battle.Ship);
-            var room = frame.Painter.Measure(sans, text, size) / 2f + HintMargin;
-            Body(frame, text, Mathf.Clamp(ship.X, view.Left + room, view.Right - room), ship.Y - 84f, size, DialInk.Then);
+            var room = frame.Painter.Measure(sans, text, size) / 2f + HintMargin * frame.Unit;
+            Body(frame, text, Mathf.Clamp(ship.X, view.Left + room, view.Right - room), ship.Y - 84f * frame.Unit, size, DialInk.Then);
         }
 
         private void DrawTitle(in DialFrame frame)
         {
-            var (words, field, x) = (frame.Words, frame.Field, frame.Middle);
-            var start = field.ShipLine - (field.Tall ? 128f : 78f);
+            var (words, field, x, unit) = (frame.Words, frame.Field, frame.Middle, frame.Unit);
+            var small = frame.View.AtLeast(15f, 16f);
+            var start = field.ShipLine - (field.Tall ? 128f : field.Low ? 72f : 78f) * unit;
             if (field.Tall)
             {
-                for (var i = 0; i < Words.NameLines.Count; i++) frame.Painter.Text(wide, Words.NameLines[i], x, start - 142f + i * 50f, 55f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 58f, 15f, DialInk.Then);
+                for (var i = 0; i < Words.NameLines.Count; i++) frame.Painter.Text(wide, Words.NameLines[i], x, start - 142f * unit + i * 50f, 55f, DialInk.Light);
+                Body(frame, words.Subtitle, x, start - 58f * unit, small, DialInk.Then);
             }
             else
             {
-                frame.Painter.Text(wide, Words.Name, x, start - 72f, 62f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 42f, 16f, DialInk.Then);
+                frame.Painter.Text(wide, Words.Name, x, start - (field.Low ? 68f : 72f) * unit, field.Low ? 44f : 62f, DialInk.Light);
+                Body(frame, words.Subtitle, x, start - (field.Low ? 39f : 42f) * unit, 16f * unit, DialInk.Then);
             }
             Headline(frame, words.Start, x, start, 28f, DialInk.Now);
-            Body(frame, frame.Stage.HowTo, x, start + 28f, 15f, DialInk.Light.Fade(0.8f));
+            Body(frame, frame.Stage.HowTo, x, start + (field.Low ? 24f : 28f) * unit, small, DialInk.Light.Fade(0.8f));
         }
 
         private void DrawEnd(in DialFrame frame, string title, string again)
         {
-            var (words, age, y, x) = (frame.Words, frame.Flow.Age, frame.WordsY, frame.Middle);
+            var (words, age, y, x, unit, low) = (frame.Words, frame.Flow.Age, frame.WordsY, frame.Middle, frame.Unit, frame.Field.Low);
             var score = frame.Stage.Session.Score;
-            Title(frame, title, y - 22f, 54f, age - 0.5f, DialInk.Light);
+            Title(frame, title, low ? y : y - 22f * unit, low ? 36f : 54f, age - 0.5f, DialInk.Light);
             if (age < LevelFlow.EndRest) return;
-            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + 8f, 16f, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
-            Headline(frame, again, x, y + 48f, 26f, DialInk.Now);
+            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + (low ? 26f : 8f) * unit, 16f * unit, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
+            Headline(frame, again, x, y + (low ? 58f : 48f) * unit, low ? 24f : 26f, DialInk.Now);
+        }
+
+        /// <summary>Night over the wave. A phone held sideways has no room for the words under it.</summary>
+        private static void DimWave(in DialFrame frame)
+        {
+            var view = frame.View;
+            float left = view.Left - 9f, top = view.Top - 9f, right = view.Right + 9f, bottom = frame.Field.ShipLine + 12f;
+            frame.Shapes.Poly(DialInk.Night.Fade(0.88f * Curve.Seg(frame.Flow.Age, 0.3f, 0.8f)), left, top, right, top, right, bottom, left, bottom);
         }
 
         private void Points(in DialFrame frame, float y)
@@ -352,18 +385,13 @@ namespace LaserDefender
             Dial.Iris(frame.Painter, ship.X, ship.Y, flow.Age / Dial.IrisFor);
         }
 
-        private static void DrawMuteButton(in DialFrame frame)
+        private void DrawButtons(in DialFrame frame)
         {
-            var (shapes, view, ink) = (frame.Shapes, frame.View, DialInk.Light.Fade(0.75f));
-            shapes.Push(MuteButton.X(view), MuteButton.Y(view));
-            shapes.Poly(ink, -10f, -4f, -5f, -4f, 1f, -9f, 1f, 9f, -5f, 4f, -10f, 4f);
-            if (frame.Stage.Muted) shapes.Line(-11f, 11f, 11f, -11f, 2f, ink);
-            else
-            {
-                shapes.Arc(1f, 0f, 6f, -0.8f, 0.8f, 2f, ink);
-                shapes.Arc(1f, 0f, 11f, -0.8f, 0.8f, 2f, ink);
-            }
-            shapes.Pop();
+            var (session, words, stage) = (frame.Stage.Session, frame.Words, frame.Stage);
+            var panel = new PausePanel(frame.Painter, words.Chinese ? serif : wide, sans, words.Chinese);
+            if (session.Pause.IsOn) panel.Screen(PauseScreen.Lay(session.Pause, words.Pause, frame.View), stage.PauseDown);
+            else if (session.CanPause) panel.PauseButton();
+            panel.SoundButton(stage.Muted);
         }
     }
 }

@@ -18,11 +18,7 @@ namespace LaserDefender
         private const float StillRoom = 48f, StillFor = 0.8f, FirstWatch = 1.5f, WatchFor = 0.6f, WatchAgain = 0.15f;
         private const float AimedSpeed = 480f;
 
-        private const float Shiver = 0.45f, DiveFor = 1.6f, ReturnFor = 0.9f;
-
-        private const float FanEvery = 2.1f;
-        private const int FanBolts = 5;
-        private const float FanGap = 0.4f;
+        private const float Shiver = 0.45f, ReturnFor = 0.9f;
 
         private readonly Level level;
         private readonly Dice dice;
@@ -65,6 +61,26 @@ namespace LaserDefender
             NextWave();
         }
 
+        private Battle(Battle ended, Field field)
+        {
+            level = ended.level;
+            dice = ended.dice;
+            Field = field;
+            Ship = new Ship(ended.Ship, field);
+            (Outcome, Time, Down, Total) = (ended.Outcome, ended.Time, ended.Down, ended.Total);
+            (wave, waveAge, untilFan) = (ended.wave, ended.waveAge, ended.untilFan);
+            FormWave();
+            foreach (var place in enemies) place.HitsLeft = 0;
+            foreach (var survivor in ended.enemies)
+                if (survivor.Alive) FindPlace(survivor.Index)?.TakeOver(survivor);
+        }
+
+        /// <summary>
+        /// A battle that has ended, drawn on another field. The enemies that are left form up in the new shape, and what
+        /// was in the air is gone.
+        /// </summary>
+        public Battle MovedTo(Field field) => new Battle(this, field);
+
         public void Step(float dt, in Controls controls, List<Happening> log)
         {
             Time += dt;
@@ -84,6 +100,13 @@ namespace LaserDefender
             wave++;
             // The pause before a wave, so the first enemy of it is not there at once.
             waveAge = wave == 0 ? 0f : -BetweenWaves;
+            FormWave();
+            untilDive = level.DiveEvery + ArriveEvery * formation.Count;
+            untilFan = Field.Fan.Every + ArriveFor;
+        }
+
+        private void FormWave()
+        {
             formation = new Formation(level.Waves[wave], Field, level.MarchSpeed);
             enemies.Clear();
             for (var i = 0; i < formation.Count; i++)
@@ -91,10 +114,11 @@ namespace LaserDefender
                 var boss = formation.HasBoss && i == 0;
                 enemies.Add(new Enemy(boss ? EnemyKind.Boss : EnemyKind.Guard, i, boss ? Field.BossRadius : Field.EnemyRadius, boss ? BossHits : GuardHits));
             }
-            untilDive = level.DiveEvery + ArriveEvery * formation.Count;
-            untilFan = FanEvery + ArriveFor;
             foreach (var enemy in enemies) Settle(enemy);
         }
+
+        /// <summary>The same place as before, or a free one where the new shape has fewer. Null when all are taken.</summary>
+        private Enemy FindPlace(int index) => index < enemies.Count ? enemies[index] : enemies.Find(place => !place.Alive);
 
         private void EndWave()
         {
@@ -147,15 +171,15 @@ namespace LaserDefender
                 enemy.DiveToX = Ship.X;
                 log.Add(new Happening(What.Dived, homeX, homeY));
             }
-            if (now < DiveFor)
+            if (now < Field.DiveFor)
             {
-                var way = now / DiveFor;
+                var way = now / Field.DiveFor;
                 enemy.X = Curve.Mix(enemy.DiveFromX, enemy.DiveToX, Curve.Smooth(way * 1.7f));
                 enemy.Y = Curve.Mix(enemy.DiveFromY, Field.Height + enemy.Radius * 2f, way * (0.35f + 0.65f * way));
                 return;
             }
-            enemy.Y = Curve.Mix(-enemy.Radius * 2f, homeY, Curve.Out((now - DiveFor) / ReturnFor));
-            if (now >= DiveFor + ReturnFor) enemy.Dive = null;
+            enemy.Y = Curve.Mix(-enemy.Radius * 2f, homeY, Curve.Out((now - Field.DiveFor) / ReturnFor));
+            if (now >= Field.DiveFor + ReturnFor) enemy.Dive = null;
         }
 
         private void MoveShots(float dt, List<Happening> log)
@@ -198,7 +222,7 @@ namespace LaserDefender
                 bolt.X += bolt.VX * dt;
                 bolt.Y += bolt.VY * dt;
                 bolts[i] = bolt;
-                var hit = Ship.Touches(bolt.X, bolt.Y, Bolt.Radius);
+                var hit = Ship.Touches(bolt.X, bolt.Y, Bolt.Radius * Field.Small);
                 if (hit) HitShip(log);
                 var gone = bolt.X < -40f || bolt.X > Field.Width + 40f || bolt.Y > Field.ShipY(Math.Clamp(bolt.X, 0f, Field.Width)) + 34f;
                 if (hit || gone) bolts.RemoveAt(i);
@@ -244,11 +268,11 @@ namespace LaserDefender
             if (!boss.Ready) return;
             untilFan -= dt;
             if (untilFan > 0f) return;
-            untilFan = FanEvery;
+            untilFan = Field.Fan.Every;
             // Half a gap to either side at random, so no place on the ground is always safe.
             var shift = dice.Next() - 0.5f;
-            for (var i = 0; i < FanBolts; i++)
-                Shoot(boss, (i - (FanBolts - 1) / 2f + shift) * FanGap, level.BoltSpeed * Field.BoltPace * 0.9f, false, What.FanFired, log);
+            for (var i = 0; i < Field.Fan.Bolts; i++)
+                Shoot(boss, (i - (Field.Fan.Bolts - 1) / 2f + shift) * Field.Fan.Gap, level.BoltSpeed * Field.BoltPace * Field.Fan.Pace, false, What.FanFired, log);
         }
 
         private void SendDiver(float dt)
@@ -279,7 +303,7 @@ namespace LaserDefender
             still = StillFor - WatchAgain;
             watchFor = WatchFor;
             var lean = (float)Math.Atan2(Ship.X - shooter.X, Ship.Y - shooter.Y);
-            Shoot(shooter, lean, AimedSpeed, true, What.AimedBolt, log);
+            Shoot(shooter, lean, AimedSpeed * Field.AimedPace, true, What.AimedBolt, log);
         }
 
         private Enemy PickReady()

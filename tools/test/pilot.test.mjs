@@ -19,3 +19,21 @@ test('it never stays in one place, because the wave takes aim at a ship that doe
   const later = pickTarget(calm, 1200);
   assert.ok(Math.abs(first - later) > 50, `${first} then ${later}`);
 });
+
+// A moment that cost the pilot a hit on a phone held sideways, where a slow bolt stays level with the ship for a while.
+const low = { y: 240, width: 844, height: 320 };
+
+test('it does not fly through a slow bolt on its left', () => {
+  const target = pickTarget({ ...low, x: 333, enemies: [[260, 104]], bolts: [[311, 239.7, 34.3, 128.8]] });
+  assert.ok(target >= 333, `the bolt is at 311, and it went from 333 to ${target}`);
+});
+
+test('it does not fly through a slow bolt on its right', () => {
+  const target = pickTarget({ ...low, x: 511, enemies: [[584, 104]], bolts: [[533, 239.7, -34.3, 128.8]] });
+  assert.ok(target <= 511, `the bolt is at 533, and it went from 511 to ${target}`);
+});
+
+test('it flies on when a slow bolt has passed', () => {
+  const target = pickTarget({ ...low, x: 333, enemies: [[260, 104]], bolts: [[311, 275, 34.3, 128.8]] });
+  assert.ok(target < 300, `stayed at ${target}`);
+});

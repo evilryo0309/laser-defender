@@ -33,6 +33,12 @@ namespace LaserDefender
             Radius = radius;
             Hits = HitsLeft = hits;
         }
+
+        internal void TakeOver(Enemy other)
+        {
+            HitsLeft = other.HitsLeft;
+            SinceHit = other.SinceHit;
+        }
     }
 
     /// <summary>A laser of the player. Y is its tip.</summary>

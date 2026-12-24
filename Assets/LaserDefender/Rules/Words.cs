@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kit;
 
 namespace LaserDefender
 {
@@ -9,6 +10,7 @@ namespace LaserDefender
         public string Level, Cleared, Lost, Won;
         public string Best, Record, TryAgain, PlayAgain, KeepMoving;
         public IReadOnlyList<string> LevelNames;
+        public PauseWords Pause;
 
         /// <summary>True when the words are Chinese and need the Chinese title font.</summary>
         public bool Chinese;
@@ -19,6 +21,7 @@ namespace LaserDefender
         public static readonly Words Zh = new Words
         {
             Chinese = true,
+            Pause = PauseWords.Zh,
             Subtitle = "2018 年的練習作，2026 年重做",
             Start = "按一下開始",
             HowToTouch = "按住發射 左右拖曳移動",
@@ -37,6 +40,7 @@ namespace LaserDefender
 
         public static readonly Words En = new Words
         {
+            Pause = PauseWords.En,
             Subtitle = "A 2018 practice game, remade in 2026",
             Start = "Press to start",
             HowToTouch = "Hold to fire, drag to move",

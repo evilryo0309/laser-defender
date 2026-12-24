@@ -2,7 +2,7 @@
 
     uv run --with fonttools python tools/fonts.py
 
-Reads every character in Words.cs, so run it again after a text changes. The downloads stay in the system temp folder.
+Reads every character in the files of WORDS, so run it again after a text changes. The downloads stay in the system temp folder.
 """
 
 import re
@@ -17,7 +17,10 @@ from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "Assets/LaserDefender/Fonts"
-WORDS = ROOT / "Assets/LaserDefender/Rules/Words.cs"
+WORDS = [
+    ROOT / "Assets/LaserDefender/Rules/Words.cs",
+    ROOT / "Assets/Kit/Core/PauseWords.cs",
+]
 SOURCE = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
 CACHE = Path(tempfile.gettempdir()) / "laser-defender-fonts"
 
@@ -52,7 +55,8 @@ def fetch(folder: str, name: str) -> Path:
 
 
 def words() -> str:
-    texts = re.findall(r'"((?:[^"\\]|\\.)*)"', WORDS.read_text(encoding="utf-8"))
+    source = "\n".join(path.read_text(encoding="utf-8") for path in WORDS)
+    texts = re.findall(r'"((?:[^"\\]|\\.)*)"', source)
     return "".join(sorted(set("".join(texts))))
 
 

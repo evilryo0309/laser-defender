@@ -1,3 +1,4 @@
+using Kit;
 using LaserDefender;
 using NUnit.Framework;
 
@@ -34,6 +35,34 @@ public class FieldTests
         Assert.That((field.ShipY(0f) - field.ShipLine) / field.Width, Is.EqualTo((Fight.Tall.ShipY(0f) - Fight.Tall.ShipLine) / 390f).Within(1e-4f));
     }
 
+    [TestCase(844, 390)]
+    [TestCase(844, 346)]
+    [TestCase(844, 296)]
+    [TestCase(667, 331)]
+    [TestCase(932, 386)]
+    public void APhoneHeldSidewaysIsNotDrawnSmall(int width, int height)
+    {
+        var field = Field.Fit(width, height);
+
+        Assert.That(field.Tall, Is.False);
+        Assert.That(View.Fit(width, height, field.Width, field.Height).Scale, Is.GreaterThanOrEqualTo(0.9f));
+    }
+
+    [TestCase(1440, 900, false)]
+    [TestCase(1024, 600, false)]
+    [TestCase(844, 346, true)]
+    [TestCase(390, 844, false)]
+    public void OnlyAScreenOfLittleHeightGetsTheLowField(int width, int height, bool low) =>
+        Assert.That(Field.Fit(width, height).Low, Is.EqualTo(low));
+
+    [Test]
+    public void TheShipStaysOnTheScreenAtTheEndsOfTheLowField([Values(296, 346, 390)] int height)
+    {
+        var field = Field.Fit(844, height);
+
+        Assert.That(field.ShipY(field.ShipMin) + 20f, Is.LessThan(field.Height));
+    }
+
     [TestCase(100, 1000)]
     [TestCase(3000, 400)]
     [TestCase(500, 500)]
@@ -44,7 +73,7 @@ public class FieldTests
         var field = Field.Fit(width, height);
 
         Assert.That(field.Width, Is.InRange(390f, 1200f));
-        Assert.That(field.Height, Is.InRange(540f, 844f));
+        Assert.That(field.Height, Is.InRange(320f, 844f));
     }
 
     [Test]
