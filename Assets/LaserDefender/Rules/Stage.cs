@@ -14,6 +14,7 @@ namespace LaserDefender
         private readonly Moments<Happening> effects = new Moments<Happening>(KeepEffects);
         private readonly Glide progress = new Glide(ProgressFor);
         private float sinceShock = ShakeFor;
+        private Field field;
 
         public readonly Session Session;
         public readonly Words Words;
@@ -53,11 +54,15 @@ namespace LaserDefender
             Session = session;
             Words = words;
             Calm = calm;
+            field = session.Battle.Field;
         }
 
         public void Advance(float dt, in Controls controls, bool press, PauseChoice? choice = null)
         {
             Session.Advance(dt, controls, press, choice);
+            // The places of the hits so far mean nothing on another field.
+            if (Session.Battle.Field != field) ForgetHits();
+            field = Session.Battle.Field;
             if (Session.Pause.IsOn) return;
 
             Clock += dt;
@@ -65,11 +70,7 @@ namespace LaserDefender
             effects.Tick(dt);
             progress.Tick(dt);
             Digits.Tick(dt);
-            if (choice == PauseChoice.StartAgain || choice == PauseChoice.Title)
-            {
-                effects.Clear();
-                sinceShock = ShakeFor;
-            }
+            if (choice == PauseChoice.StartAgain || choice == PauseChoice.Title) ForgetHits();
 
             foreach (var happening in Session.Happenings)
             {
@@ -78,6 +79,12 @@ namespace LaserDefender
             }
             progress.To(Session.Battle.Down / (float)Session.Battle.Total);
             Digits.Show(Session.Flow.Step == FlowStep.Title ? FirstYear : Session.Score.Now);
+        }
+
+        private void ForgetHits()
+        {
+            effects.Clear();
+            sinceShock = ShakeFor;
         }
     }
 }

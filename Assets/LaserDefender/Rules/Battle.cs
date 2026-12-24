@@ -61,6 +61,26 @@ namespace LaserDefender
             NextWave();
         }
 
+        private Battle(Battle ended, Field field)
+        {
+            level = ended.level;
+            dice = ended.dice;
+            Field = field;
+            Ship = new Ship(ended.Ship, field);
+            (Outcome, Time, Down, Total) = (ended.Outcome, ended.Time, ended.Down, ended.Total);
+            (wave, waveAge, untilFan) = (ended.wave, ended.waveAge, ended.untilFan);
+            FormWave();
+            foreach (var place in enemies) place.HitsLeft = 0;
+            foreach (var survivor in ended.enemies)
+                if (survivor.Alive) FindPlace(survivor.Index)?.TakeOver(survivor);
+        }
+
+        /// <summary>
+        /// A battle that has ended, drawn on another field. The enemies that are left form up in the new shape, and what
+        /// was in the air is gone.
+        /// </summary>
+        public Battle MovedTo(Field field) => new Battle(this, field);
+
         public void Step(float dt, in Controls controls, List<Happening> log)
         {
             Time += dt;
@@ -80,6 +100,13 @@ namespace LaserDefender
             wave++;
             // The pause before a wave, so the first enemy of it is not there at once.
             waveAge = wave == 0 ? 0f : -BetweenWaves;
+            FormWave();
+            untilDive = level.DiveEvery + ArriveEvery * formation.Count;
+            untilFan = Field.Fan.Every + ArriveFor;
+        }
+
+        private void FormWave()
+        {
             formation = new Formation(level.Waves[wave], Field, level.MarchSpeed);
             enemies.Clear();
             for (var i = 0; i < formation.Count; i++)
@@ -87,10 +114,11 @@ namespace LaserDefender
                 var boss = formation.HasBoss && i == 0;
                 enemies.Add(new Enemy(boss ? EnemyKind.Boss : EnemyKind.Guard, i, boss ? Field.BossRadius : Field.EnemyRadius, boss ? BossHits : GuardHits));
             }
-            untilDive = level.DiveEvery + ArriveEvery * formation.Count;
-            untilFan = Field.Fan.Every + ArriveFor;
             foreach (var enemy in enemies) Settle(enemy);
         }
+
+        /// <summary>The same place as before, or a free one where the new shape has fewer. Null when all are taken.</summary>
+        private Enemy FindPlace(int index) => index < enemies.Count ? enemies[index] : enemies.Find(place => !place.Alive);
 
         private void EndWave()
         {

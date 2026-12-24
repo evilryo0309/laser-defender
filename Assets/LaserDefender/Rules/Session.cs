@@ -56,12 +56,14 @@ namespace LaserDefender
 
         /// <summary>
         /// A battle keeps its field to the end, so a turned phone cannot move the walls during a fight. The fight stops
-        /// until the phone is turned back, or the level starts again in the new shape.
+        /// until the phone is turned back, or the level starts again in the new shape. With no fight on, the screen takes
+        /// the new shape at once.
         /// </summary>
         public void Resize(Field next)
         {
             field = next;
             if (Flow.Step == FlowStep.Title) Open(Levels.Parade);
+            else if (Flow.Step != FlowStep.Playing) Battle = Battle.MovedTo(next);
             Pause.Turn(Flow.Step == FlowStep.Playing && Battle.Field.Tall != next.Tall);
         }
 
