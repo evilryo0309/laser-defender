@@ -1,6 +1,6 @@
 // Plays the web build in headless Chrome with real touches on a 390 px phone, or with --keys as a computer player.
-// It checks that the title explains those controls, clears levels, then stands still until the game is over. It fails
-// on any console error.
+// It checks that the title explains those controls, clears levels, then stands still until the game is over and turns
+// the phone on that screen. It fails on any console error.
 //
 //   node tools/play.mjs <buildDir> [--keys] [--levels 1] [--lang en] [--size 390x844] [--scale 1] [--calm]
 //                       [--pictures <dir>] [--record <dir>]
@@ -38,9 +38,9 @@ if (!buildDir) {
   process.exit(2);
 }
 
-const [width, height] = (options.size ?? (options.keys ? '1440x900' : '390x844')).split('x').map(Number);
-const screen = { width, height, deviceScaleFactor: Number(options.scale), mobile: !options.keys };
-const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, screen });
+let [width, height] = (options.size ?? (options.keys ? '1440x900' : '390x844')).split('x').map(Number);
+const screenNow = () => ({ width, height, deviceScaleFactor: Number(options.scale), mobile: !options.keys });
+const page = await openPage(buildDir, { readyText: '[unity-web] ready', query: `?probe&lang=${options.lang}`, screen: screenNow() });
 
 const state = async () => JSON.parse((await page.evaluate('window.gameState')) ?? 'null');
 const say = (text) => console.log(text);
@@ -135,6 +135,15 @@ async function clear(level) {
   throw new Error(`Level ${level + 1} was not cleared in ${TRIES} tries`);
 }
 
+/** The end screen stays until the player taps, so it has to fit the page in both directions. */
+async function turnThePhone(name) {
+  [width, height] = [height, width];
+  await page.resize(screenNow());
+  await until('the end screen to fill the turned phone', (now) => now.step === 'Lost' && now.width > now.height === width > height, 2000);
+  await sleep(300);
+  await picture(name);
+}
+
 async function record(dir) {
   mkdirSync(dir, { recursive: true });
   const frames = [];
@@ -191,6 +200,11 @@ try {
     say(`stood still: game over after ${((Date.now() - from) / 1000).toFixed(1)} s with ${lost.hits} hits left`);
     await sleep(1500);
     await picture('lost');
+    if (!options.keys && !options.record) {
+      await turnThePhone('lost-turned');
+      await turnThePhone('lost-turned-back');
+      say('the end screen fits the phone after each turn');
+    }
   }
   if (stopRecording) await stopRecording();
   if (page.errors.length) throw new Error(`${page.errors.length} console errors`);
