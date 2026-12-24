@@ -70,6 +70,34 @@ public class StageTests
     }
 
     [Test]
+    public void NothingMovesBehindThePauseScreen()
+    {
+        var stage = Open();
+        stage.Advance(Frame, default, press: true);
+        while (!stage.Effects.Any(e => e.What.What == What.EnemyHit)) stage.Advance(Frame, new Controls(fire: true), press: false);
+        var (clock, age, share) = (stage.Clock, stage.Effects[0].Age, stage.Digits.Share);
+
+        stage.Session.Halt();
+        Play(stage, 1f);
+
+        Assert.That((stage.Clock, stage.Effects[0].Age, stage.Digits.Share), Is.EqualTo((clock, age, share)));
+    }
+
+    [Test]
+    public void ALevelThatStartsAgainShowsNoOldHits()
+    {
+        var stage = Open();
+        stage.Advance(Frame, default, press: true);
+        while (stage.Session.Flow.Step == FlowStep.Playing) stage.Advance(Frame, new Controls(fire: true), press: false);
+
+        stage.Session.Halt();
+        stage.Advance(Frame, default, press: false, PauseChoice.StartAgain);
+
+        Assert.That(stage.Effects.Select(e => e.What.What), Is.EqualTo(new[] { What.LevelStarted }));
+        Assert.That(stage.Shake, Is.EqualTo(0f));
+    }
+
+    [Test]
     public void ReducedMotionNeverShakes()
     {
         var stage = Open(calm: true);

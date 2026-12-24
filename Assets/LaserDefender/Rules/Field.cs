@@ -10,6 +10,8 @@ namespace LaserDefender
         internal const float TallestTall = 844f;
 
         public readonly bool Tall;
+        /// <summary>True for a phone held sideways, which is wide and has little height.</summary>
+        public readonly bool Low;
         public readonly float Width, Height;
 
         /// <summary>Height of the ship in the middle, on top of the planet.</summary>

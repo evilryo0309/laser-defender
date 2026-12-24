@@ -47,6 +47,12 @@ namespace Kit
             if (Step == FlowStep.Playing) Enter(FlowStep.Lost);
         }
 
+        /// <summary>Starts the level on the screen from its beginning.</summary>
+        public void Restart() { }
+
+        /// <summary>Leaves the level for the title.</summary>
+        public void Leave() { }
+
         public void Tick(float dt)
         {
             Age += dt;

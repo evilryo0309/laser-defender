@@ -10,12 +10,22 @@ public class WinnableTests
     public void ACarefulPlayerUsuallyClearsEveryLevel([Range(0, 3)] int level, [Values] Fight.Window window)
     {
         var field = Fight.In(window);
-        var fights = Enumerable.Range(1, 20).Select(seed => new Fight(Levels.All[level], field, (uint)seed).Run(180f, new CarefulPilot(field).Fly)).ToArray();
+        var lowest = 0f;
+        var fights = Enumerable.Range(1, 20).Select(seed =>
+        {
+            var pilot = new CarefulPilot(field);
+            return new Fight(Levels.All[level], field, (uint)seed).Run(180f, battle =>
+            {
+                lowest = Math.Max(lowest, battle.Enemies.Where(e => e.Ready).Select(e => e.Y + e.Radius).DefaultIfEmpty(0f).Max());
+                return pilot.Fly(battle);
+            });
+        }).ToArray();
 
         var cleared = fights.Count(f => f.Battle.Outcome == Outcome.Cleared);
         var seconds = fights.Average(f => f.Battle.Time);
         TestContext.WriteLine($"level {level + 1}, {window}: {cleared} of 20 cleared, {seconds:0} s on average");
         Assert.That(cleared, Is.GreaterThanOrEqualTo(14));
+        Assert.That(field.ShipLine - 36f - lowest, Is.GreaterThan(20f), "the wave has to stay clear of the ship");
     }
 
     /// <summary>Looks five times a second, steps out of the way of what is about to land, and otherwise lines up a shot.</summary>

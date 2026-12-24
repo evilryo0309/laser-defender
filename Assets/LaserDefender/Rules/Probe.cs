@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Kit;
 
 namespace LaserDefender
 {
     /// <summary>Writes the game as JSON, so tools/play.mjs can play it in a real browser.</summary>
     public static class Probe
     {
-        public static string Describe(Stage stage)
+        public static string Describe(Stage stage, in View view)
         {
             var session = stage.Session;
             var battle = session.Battle;

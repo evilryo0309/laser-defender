@@ -18,6 +18,20 @@ public class HintTests
 
     private static readonly string[] Looks = AssetDatabase.FindAssets("t:Look").Select(AssetDatabase.GUIDToAssetPath).ToArray();
 
+    /// <summary>A desktop, a small phone under the bar of the page, and a phone held sideways with and without the bar of the browser.</summary>
+    public enum Shape { Desktop, Phone, Sideways, SidewaysUnderBars }
+
+    private static (int, int) SizeOf(Shape shape)
+    {
+        switch (shape)
+        {
+            case Shape.Phone: return (360, 696);
+            case Shape.Sideways: return (844, 346);
+            case Shape.SidewaysUnderBars: return (844, 296);
+            default: return (1440, 900);
+        }
+    }
+
     private RenderTexture target;
     private Painter painter;
 
@@ -39,11 +53,11 @@ public class HintTests
 
     [Test]
     public void TheHintIsNeverDrawnOverOtherWords(
-        [ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese, [Values(0, 1, 2, 3)] int level,
+        [ValueSource(nameof(Looks))] string path, [Values] Shape shape, [Values] bool chinese, [Values(0, 1, 2, 3)] int level,
         [Values(0f, 0.35f, 0.5f, 0.65f, 1f)] float place)
     {
         var hints = 0;
-        Watch(path, tall, chinese, level, place, (words, _) =>
+        Watch(path, shape, chinese, level, place, (words, _) =>
         {
             var hint = words.Where(IsHint).ToArray();
             if (hint.Length == 0) return;
@@ -57,9 +71,9 @@ public class HintTests
 
     [Test]
     public void NoWordIsCutByTheEdgeOfTheScreen(
-        [ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese, [Values(0f, 1f)] float place)
+        [ValueSource(nameof(Looks))] string path, [Values] Shape shape, [Values] bool chinese, [Values(0f, 1f)] float place)
     {
-        Watch(path, tall, chinese, 0, place, (words, view) =>
+        Watch(path, shape, chinese, 0, place, (words, view) =>
         {
             var box = Around(words);
             Assert.That(box.xMin, Is.GreaterThanOrEqualTo(view.Left), "cut on the left");
@@ -70,10 +84,23 @@ public class HintTests
     }
 
     [Test]
-    public void ThePlayerReadsTheHintBeforeTheFirstAimedShot([ValueSource(nameof(Looks))] string path, [Values] bool tall)
+    public void TheHintIsNeverSmallerThanSixteenPixels([ValueSource(nameof(Looks))] string path, [Values] Shape shape)
+    {
+        var tallest = 0f;
+        Watch(path, shape, chinese: false, level: 0, place: 0.5f, (words, view) =>
+        {
+            foreach (var word in words.Where(IsHint)) tallest = Mathf.Max(tallest, word.Box.height / view.Pixel);
+        });
+
+        // The p of "Keep moving" is 0.75 of the size of the font, and its box has a pixel of room on each side.
+        Assert.That(tallest, Is.GreaterThanOrEqualTo(13.8f));
+    }
+
+    [Test]
+    public void ThePlayerReadsTheHintBeforeTheFirstAimedShot([ValueSource(nameof(Looks))] string path, [Values] Shape shape)
     {
         var (stage, read) = (default(Stage), false);
-        Watch(path, tall, chinese: false, level: 0, place: 0.5f, (words, _) =>
+        Watch(path, shape, chinese: false, level: 0, place: 0.5f, (words, _) =>
         {
             if (!stage.Session.Battle.Bolts.Any(bolt => bolt.Aimed)) read |= words.Any(IsHint);
         }, opened => stage = opened);
@@ -82,9 +109,9 @@ public class HintTests
     }
 
     /// <summary>Holds the ship at a share of its way from left to right, and looks at every few frames until it is hit or the hint has had its time.</summary>
-    private void Watch(string path, bool tall, bool chinese, int level, float place, Action<IReadOnlyList<Word>, View> look, Action<Stage> opened = null)
+    private void Watch(string path, Shape shape, bool chinese, int level, float place, Action<IReadOnlyList<Word>, View> look, Action<Stage> opened = null)
     {
-        var (width, height) = tall ? (390, 844) : (1440, 900);
+        var (width, height) = SizeOf(shape);
         var field = Field.Fit(width, height);
         var view = View.Fit(width, height, field.Width, field.Height);
         var drawing = AssetDatabase.LoadAssetAtPath<Look>(path);

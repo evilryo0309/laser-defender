@@ -53,7 +53,7 @@ namespace LaserDefender
             Calm = calm;
         }
 
-        public void Advance(float dt, in Controls controls, bool press)
+        public void Advance(float dt, in Controls controls, bool press, PauseChoice? choice = null)
         {
             Clock += dt;
             sinceShock += dt;
@@ -61,7 +61,7 @@ namespace LaserDefender
             progress.Tick(dt);
             Digits.Tick(dt);
 
-            Session.Advance(dt, controls, press);
+            Session.Advance(dt, controls, press, choice);
 
             foreach (var happening in Session.Happenings)
             {

@@ -19,6 +19,26 @@ public class ViewTests
         Assert.That((view.Left, view.Top, view.Right, view.Bottom, view.Scale), Is.EqualTo((-1020f, 0f, 1980f, 540f, 1f)));
     }
 
+    [TestCase(400f, 200f, 1f, 2f)]
+    [TestCase(1600f, 800f, 1f, 1f)]
+    [TestCase(800f, 400f, 2f, 2f)]
+    public void TheUnitForWordsIsNeverSmallerThanAPixelOfThePage(float pixelWidth, float pixelHeight, float pixelRatio, float unit)
+    {
+        var view = View.Fit(pixelWidth, pixelHeight, 800f, 400f, pixelRatio);
+
+        Assert.That(view.Unit, Is.EqualTo(unit));
+    }
+
+    [Test]
+    public void ASizeGrowsOnlyWhereItWouldBeTooSmall()
+    {
+        // One field unit is half a pixel here, so 12 pixels are 24 units.
+        var view = View.Fit(400f, 200f, 800f, 400f);
+
+        Assert.That(view.AtLeast(10f, 12f), Is.EqualTo(24f));
+        Assert.That(view.AtLeast(40f, 12f), Is.EqualTo(40f));
+    }
+
     [Test]
     public void AFingerIsFoundInTheField()
     {
