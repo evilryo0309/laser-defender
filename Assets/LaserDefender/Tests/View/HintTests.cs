@@ -108,6 +108,24 @@ public class HintTests
         Assert.That(read, Is.True);
     }
 
+    [Test]
+    public void TheAimThatClosedOnTheShipStaysOffTheScore([ValueSource(nameof(Looks))] string path, [Values] Shape shape)
+    {
+        var (stage, closed) = (default(Stage), 0);
+        Watch(path, shape, chinese: false, level: 0, place: 0.5f, (words, _) =>
+        {
+            var battle = stage.Session.Battle;
+            if (battle.Watch < 0.9f) return;
+            closed++;
+            var score = Around(words.Where(word => word.Box.yMin > battle.Ship.Y).ToArray());
+            var aim = ShapesOn(painter.Shapes).Where(IsHint).ToArray();
+            Assert.That(aim, Is.Not.Empty);
+            Assert.That(aim.Where(piece => piece.Box.Overlaps(score)).Select(piece => piece.Box), Is.Empty, $"the score is at {score}");
+        }, opened => stage = opened);
+
+        Assert.That(closed, Is.GreaterThan(0), "the wave never aimed");
+    }
+
     /// <summary>Holds the ship at a share of its way from left to right, and looks at every few frames until it is hit or the hint has had its time.</summary>
     private void Watch(string path, Shape shape, bool chinese, int level, float place, Action<IReadOnlyList<Word>, View> look, Action<Stage> opened = null)
     {
@@ -158,10 +176,13 @@ public class HintTests
     private static bool IsHint(Word word) => (word.Ink.R, word.Ink.G, word.Ink.B) == (DialInk.Then.R, DialInk.Then.G, DialInk.Then.B);
 
     // Every font has its own material, and material 0 holds the shapes. Two triangles make a letter.
-    private static IReadOnlyList<Word> WordsOn(Shapes shapes)
+    private static IReadOnlyList<Word> WordsOn(Shapes shapes) => PiecesOn(shapes, material => material != 0);
+    private static IReadOnlyList<Word> ShapesOn(Shapes shapes) => PiecesOn(shapes, material => material == 0);
+
+    private static IReadOnlyList<Word> PiecesOn(Shapes shapes, Func<int, bool> wanted)
     {
         var words = new List<Word>();
-        foreach (var batch in shapes.Batches.Where(batch => batch.Material != 0))
+        foreach (var batch in shapes.Batches.Where(batch => wanted(batch.Material)))
             for (var i = batch.Start; i < batch.Start + batch.Count; i += 3)
             {
                 Vertex a = shapes.Vertices[shapes.Triangles[i]], b = shapes.Vertices[shapes.Triangles[i + 1]], c = shapes.Vertices[shapes.Triangles[i + 2]];
