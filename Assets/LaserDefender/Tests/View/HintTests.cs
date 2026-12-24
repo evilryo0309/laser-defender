@@ -15,6 +15,8 @@ public class HintTests
     private const float LevelNameIsGone = 1.9f;
     // A space has nothing in it, but the font gives it a box of two pixels.
     private const float SpaceBox = 2.5f;
+    // The ring is 5 units outside the disc and 3 wide.
+    private const float RingAroundEnemy = 6.5f;
 
     private static readonly string[] Looks = AssetDatabase.FindAssets("t:Look").Select(AssetDatabase.GUIDToAssetPath).ToArray();
 
@@ -124,6 +126,70 @@ public class HintTests
         }, opened => stage = opened);
 
         Assert.That(closed, Is.GreaterThan(0), "the wave never aimed");
+    }
+
+    [Test]
+    public void TheNameOfTheLevelStaysClearOfTheWave(
+        [ValueSource(nameof(Looks))] string path, [Values] Shape shape, [Values] bool chinese, [Values(0, 1, 2)] int level)
+    {
+        var stage = default(Stage);
+        Watch(path, shape, chinese, level, place: 0.5f, (words, view) =>
+        {
+            var name = Around(words.Where(word => word.Box.yMax < view.Top + 48f * view.Unit).ToArray());
+            foreach (var enemy in stage.Session.Battle.Enemies.Where(enemy => enemy.Alive && enemy.Ready && !enemy.IsDiving))
+            {
+                var near = new Vector2(Mathf.Clamp(enemy.X, name.xMin, name.xMax), Mathf.Clamp(enemy.Y, name.yMin, name.yMax));
+                Assert.That(Vector2.Distance(near, new Vector2(enemy.X, enemy.Y)), Is.GreaterThan(enemy.Radius + RingAroundEnemy), $"the name is at {name}");
+            }
+        }, opened => stage = opened);
+    }
+
+    [Test]
+    public void TheWaveDoesNotShineThroughTheEndOnAPhoneHeldSideways(
+        [ValueSource(nameof(Looks))] string path, [Values(Shape.Sideways, Shape.SidewaysUnderBars)] Shape shape, [Values] bool chinese, [Values(0, 3)] int level)
+    {
+        var (width, height) = SizeOf(shape);
+        var field = Field.Fit(width, height);
+        var view = View.Fit(width, height, field.Width, field.Height);
+        var drawing = AssetDatabase.LoadAssetAtPath<Look>(path);
+        var stage = OpenAt(level, field, chinese);
+        while (stage.Session.Flow.Step == FlowStep.Playing) stage.Advance(Frame, new Controls(target: field.Width / 2f), press: false);
+        Assert.That(stage.Session.Flow.Step, Is.EqualTo(FlowStep.Lost));
+
+        var screen = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
+        var picture = new Texture2D(width, height, TextureFormat.RGB24, false);
+        RenderTexture.active = screen;
+        try
+        {
+            while (stage.Session.Flow.Age < 4f)
+            {
+                for (var i = 0; i < 12; i++) stage.Advance(Frame, default, press: false);
+                if (stage.Session.Flow.Age < LevelFlow.EndRest) continue;
+                painter.Paint(view, () => drawing.Draw(painter, stage));
+                var words = Around(WordsOn(painter.Shapes).Where(word => word.Box.yMin > view.Top + 48f * view.Unit && word.Box.yMax < field.ShipLine + 20f).ToArray());
+                picture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                Assert.That(BrightPurpleIn(picture, view, words), Is.Zero, $"the words are at {words}, {stage.Session.Flow.Age:0.0} s after the end");
+            }
+        }
+        finally
+        {
+            RenderTexture.active = target;
+            UnityEngine.Object.DestroyImmediate(picture);
+            screen.Release();
+        }
+    }
+
+    /// <summary>How many pixels of an area have the color of the enemy.</summary>
+    private static int BrightPurpleIn(Texture2D picture, View view, Rect area)
+    {
+        var count = 0;
+        for (var y = area.yMin; y < area.yMax; y += view.Pixel)
+            for (var x = area.xMin; x < area.xMax; x += view.Pixel)
+            {
+                Color32 seen = picture.GetPixel((int)((x - view.Left) * view.Scale), picture.height - 1 - (int)((y - view.Top) * view.Scale));
+                if (Mathf.Abs(seen.r - DialInk.Then.R) + Mathf.Abs(seen.g - DialInk.Then.G) + Mathf.Abs(seen.b - DialInk.Then.B) < 40) count++;
+            }
+        return count;
     }
 
     /// <summary>Holds the ship at a share of its way from left to right, and looks at every few frames until it is hit or the hint has had its time.</summary>
