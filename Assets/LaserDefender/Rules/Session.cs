@@ -28,7 +28,7 @@ namespace LaserDefender
         public Battle Battle { get; private set; }
         public Pause Pause { get; } = new Pause();
         /// <summary>True during a level, and on the screen that says it was cleared.</summary>
-        public bool CanPause => false;
+        public bool CanPause => Flow.Step == FlowStep.Playing || Flow.Step == FlowStep.Cleared;
 
         /// <summary>Seconds of real time since the battle began. The battle's own clock falls behind it at each hit.</summary>
         public float Time { get; private set; }
@@ -49,13 +49,20 @@ namespace LaserDefender
         }
 
         /// <summary>Opens the pause screen, when there is something to hold still.</summary>
-        public void Halt() { }
+        public void Halt()
+        {
+            if (CanPause) Pause.Open();
+        }
 
-        /// <summary>A battle keeps its field to the end, so a turned phone cannot move the walls during a fight.</summary>
+        /// <summary>
+        /// A battle keeps its field to the end, so a turned phone cannot move the walls during a fight. The fight stops
+        /// until the phone is turned back, or the level starts again in the new shape.
+        /// </summary>
         public void Resize(Field next)
         {
             field = next;
             if (Flow.Step == FlowStep.Title) Open(Levels.Parade);
+            Pause.Turn(Flow.Step == FlowStep.Playing && Battle.Field.Tall != next.Tall);
         }
 
         /// <param name="choice">What the player chose on the pause screen in this frame.</param>
@@ -63,12 +70,25 @@ namespace LaserDefender
         {
             dt = Math.Min(dt, LongestFrame);
             happenings.Clear();
+            if (Pause.IsOn && !Resume(choice)) return;
             var before = Flow.Step;
             Flow.Tick(dt);
             if (press) Flow.Press();
             if (Flow.Step != before) Enter();
             Time += dt;
             Fight(dt, controls);
+        }
+
+        /// <returns>False while the player has not chosen yet.</returns>
+        private bool Resume(PauseChoice? choice)
+        {
+            if (!(choice is PauseChoice chosen) || !Pause.Take(chosen)) return false;
+            if (chosen == PauseChoice.GoOn) return true;
+            Score.ReturnTo(scoreAtStart);
+            if (chosen == PauseChoice.StartAgain) Flow.Restart();
+            else Flow.Leave();
+            Enter();
+            return true;
         }
 
         private void Enter()

@@ -30,6 +30,8 @@ namespace LaserDefender
         /// <summary>The line that explains the controls this player has.</summary>
         public string HowTo => Touch ? Words.HowToTouch : Words.HowToKeys;
         public bool Muted { get; set; }
+        /// <summary>The button on the pause screen that a finger is on.</summary>
+        public PauseChoice? PauseDown { get; set; }
 
         public IReadOnlyList<Moment<Happening>> Effects => effects.All;
 
@@ -55,13 +57,19 @@ namespace LaserDefender
 
         public void Advance(float dt, in Controls controls, bool press, PauseChoice? choice = null)
         {
+            Session.Advance(dt, controls, press, choice);
+            if (Session.Pause.IsOn) return;
+
             Clock += dt;
             sinceShock += dt;
             effects.Tick(dt);
             progress.Tick(dt);
             Digits.Tick(dt);
-
-            Session.Advance(dt, controls, press, choice);
+            if (choice == PauseChoice.StartAgain || choice == PauseChoice.Title)
+            {
+                effects.Clear();
+                sinceShock = ShakeFor;
+            }
 
             foreach (var happening in Session.Happenings)
             {

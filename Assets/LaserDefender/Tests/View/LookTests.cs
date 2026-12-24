@@ -14,19 +14,24 @@ public class LookTests
 
     private static readonly string[] Looks = AssetDatabase.FindAssets("t:Look").Select(AssetDatabase.GUIDToAssetPath).ToArray();
 
+    public enum Shape { Wide, Tall, Low }
+
+    private static (int, int, float) SizeOf(Shape shape) =>
+        shape == Shape.Tall ? (780, 1688, 2f) : shape == Shape.Low ? (1688, 692, 2f) : (1920, 1080, 1f);
+
     [Test]
-    public void ALookDrawsEveryScreen([ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese)
+    public void ALookDrawsEveryScreen([ValueSource(nameof(Looks))] string path, [Values] Shape shape, [Values] bool chinese)
     {
         var look = AssetDatabase.LoadAssetAtPath<Look>(path);
-        var (width, height) = tall ? (780, 1688) : (1920, 1080);
-        var session = new Session(Levels.All, Field.Fit(width, height), seed: 7, best: 0, calm: false);
-        var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false) { Touch = tall };
+        var (width, height, ratio) = SizeOf(shape);
+        var session = new Session(Levels.All, Field.Fit(width / ratio, height / ratio), seed: 7, best: 0, calm: false);
+        var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false) { Touch = shape != Shape.Wide };
         var painter = new Painter(Shader.Find("Kit/Paint"));
         var target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
-        var name = $"{look.name}-{(tall ? "tall" : "wide")}-{(chinese ? "zh" : "en")}";
+        var name = $"{look.name}-{shape.ToString().ToLowerInvariant()}-{(chinese ? "zh" : "en")}";
         try
         {
-            void Shoot(string moment) => Snap(painter, look, stage, target, $"{name}-{moment}");
+            void Shoot(string moment) => Snap(painter, look, stage, target, ratio, $"{name}-{moment}");
             void Run(float seconds, Func<Controls> controls)
             {
                 for (var left = seconds; left > 0f; left -= Frame) stage.Advance(Frame, controls(), press: false);
@@ -45,6 +50,12 @@ public class LookTests
             Shoot("kill");
             while (session.Flow.Step == FlowStep.Playing && session.Battle.Watch < 0.7f) stage.Advance(Frame, default, press: false);
             Shoot("watched");
+            session.Halt();
+            Shoot("paused");
+            session.Resize(shape == Shape.Tall ? Field.Fit(844, 346) : Field.Fit(390, 800));
+            Shoot("turned");
+            session.Resize(session.Battle.Field);
+            stage.Advance(Frame, default, press: false, PauseChoice.GoOn);
             while (session.Flow.Step == FlowStep.Playing) stage.Advance(Frame, default, press: false);
             Run(1.5f, () => default);
             Shoot("lost");
@@ -58,12 +69,12 @@ public class LookTests
         }
     }
 
-    private static void Snap(Painter painter, Look look, Stage stage, RenderTexture target, string name)
+    private static void Snap(Painter painter, Look look, Stage stage, RenderTexture target, float ratio, string name)
     {
         var field = stage.Session.Battle.Field;
         RenderTexture.active = target;
         GL.Clear(true, true, Color.black);
-        painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height), () => look.Draw(painter, stage));
+        painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height, ratio), () => look.Draw(painter, stage));
         var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
         picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
         RenderTexture.active = null;

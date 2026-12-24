@@ -42,14 +42,14 @@ namespace LaserDefender
             var raise = field.Tall ? (Field.TallestTall - field.Height) * 0.7f : 0f;
             if (HasBoss)
             {
-                places.Add(new Place(0f, field.Tall ? 236f - raise : 150f, 0));
+                places.Add(new Place(0f, field.Tall ? 236f - raise : field.Low ? 104f : 150f, 0));
                 for (var i = 0; i < wave.Escorts; i++) places.Add(new Place(0f, 0f, 0, i / (float)wave.Escorts));
                 reach = new[] { Room(OrbitX) };
                 return;
             }
 
-            var rows = field.Tall ? wave.Tall : wave.Wide;
-            float gapX = field.Tall ? 98f : 112f, gapY = field.Tall ? 82f : 78f, top = field.Tall ? 150f - raise : 74f;
+            var rows = field.Tall ? wave.Tall : field.Low ? wave.Low : wave.Wide;
+            var (gapX, gapY, top) = field.Tall ? (98f, 82f, 150f - raise) : field.Low ? (80f, 50f, 62f) : (112f, 78f, 74f);
             reach = new float[rows.Length];
             var shared = float.MaxValue;
             for (var r = 0; r < rows.Length; r++)
@@ -69,7 +69,7 @@ namespace LaserDefender
 
         // Flat on a desktop, so the lowest escort keeps its distance from the ship.
         private float OrbitX => field.Tall ? 122f : 200f;
-        private float OrbitY => field.Tall ? 122f : 106f;
+        private float OrbitY => field.Tall ? 122f : field.Low ? 48f : 106f;
 
         private float Room(float halfSpan) => field.Width / 2f - halfSpan - field.EnemyRadius - Edge;
 

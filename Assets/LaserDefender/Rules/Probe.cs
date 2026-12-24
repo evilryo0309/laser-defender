@@ -18,6 +18,7 @@ namespace LaserDefender
             var bolts = battle.Bolts.Select(b => Numbers(b.X, b.Y, b.VX, b.VY));
             return FormattableString.Invariant($"{{\"step\":\"{session.Flow.Step}\",\"howTo\":\"{stage.HowTo}\",\"level\":{session.Flow.Level},\"score\":{session.Score.Now},\"hits\":{ship.HitsLeft},") +
                    FormattableString.Invariant($"\"x\":{ship.X:0.0},\"y\":{ship.Y:0.0},\"width\":{battle.Field.Width:0.0},\"height\":{battle.Field.Height:0.0},") +
+                   $"{PauseProbe.Describe(session.Pause, stage.Words.Pause, view, session.CanPause)}," +
                    $"\"enemies\":{List(enemies)},\"bolts\":{List(bolts)}}}";
         }
 

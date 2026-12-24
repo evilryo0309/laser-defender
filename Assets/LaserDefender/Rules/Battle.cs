@@ -18,7 +18,7 @@ namespace LaserDefender
         private const float StillRoom = 48f, StillFor = 0.8f, FirstWatch = 1.5f, WatchFor = 0.6f, WatchAgain = 0.15f;
         private const float AimedSpeed = 480f;
 
-        private const float Shiver = 0.45f, DiveFor = 1.6f, ReturnFor = 0.9f;
+        private const float Shiver = 0.45f, ReturnFor = 0.9f;
 
         private const float FanEvery = 2.1f;
         private const int FanBolts = 5;
@@ -147,15 +147,15 @@ namespace LaserDefender
                 enemy.DiveToX = Ship.X;
                 log.Add(new Happening(What.Dived, homeX, homeY));
             }
-            if (now < DiveFor)
+            if (now < Field.DiveFor)
             {
-                var way = now / DiveFor;
+                var way = now / Field.DiveFor;
                 enemy.X = Curve.Mix(enemy.DiveFromX, enemy.DiveToX, Curve.Smooth(way * 1.7f));
                 enemy.Y = Curve.Mix(enemy.DiveFromY, Field.Height + enemy.Radius * 2f, way * (0.35f + 0.65f * way));
                 return;
             }
-            enemy.Y = Curve.Mix(-enemy.Radius * 2f, homeY, Curve.Out((now - DiveFor) / ReturnFor));
-            if (now >= DiveFor + ReturnFor) enemy.Dive = null;
+            enemy.Y = Curve.Mix(-enemy.Radius * 2f, homeY, Curve.Out((now - Field.DiveFor) / ReturnFor));
+            if (now >= Field.DiveFor + ReturnFor) enemy.Dive = null;
         }
 
         private void MoveShots(float dt, List<Happening> log)
@@ -248,7 +248,7 @@ namespace LaserDefender
             // Half a gap to either side at random, so no place on the ground is always safe.
             var shift = dice.Next() - 0.5f;
             for (var i = 0; i < FanBolts; i++)
-                Shoot(boss, (i - (FanBolts - 1) / 2f + shift) * FanGap, level.BoltSpeed * Field.BoltPace * 0.9f, false, What.FanFired, log);
+                Shoot(boss, (i - (FanBolts - 1) / 2f + shift) * FanGap * Field.FanSpread, level.BoltSpeed * Field.BoltPace * 0.9f, false, What.FanFired, log);
         }
 
         private void SendDiver(float dt)
@@ -279,7 +279,7 @@ namespace LaserDefender
             still = StillFor - WatchAgain;
             watchFor = WatchFor;
             var lean = (float)Math.Atan2(Ship.X - shooter.X, Ship.Y - shooter.Y);
-            Shoot(shooter, lean, AimedSpeed, true, What.AimedBolt, log);
+            Shoot(shooter, lean, AimedSpeed * Field.AimedPace, true, What.AimedBolt, log);
         }
 
         private Enemy PickReady()
